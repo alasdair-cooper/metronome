@@ -34,7 +34,7 @@ internal fun TempoEditor(bpm: UInt, onTempo: (UInt) -> Unit, modifier: Modifier 
 
     BoxWithConstraints(modifier) {
         val style = MaterialTheme.typography.bodyLarge.copy(
-            fontSize = 88.sp, lineHeight = 100.sp, letterSpacing = 0.sp,
+            fontSize = 112.sp, lineHeight = 124.sp, letterSpacing = 0.sp,
             fontFeatureSettings = "tnum", textAlign = TextAlign.Center,
         )
         val availableWidth = with(LocalDensity.current) { maxWidth.toPx() }
@@ -57,8 +57,8 @@ internal fun TempoEditor(bpm: UInt, onTempo: (UInt) -> Unit, modifier: Modifier 
                     }
                 }
                 .semantics {
-                    contentDescription = "Tempo in beats per minute"
-                    if (invalid) error("Enter a tempo from 20 to 300 beats per minute")
+                    contentDescription = "Tempo in BPM"
+                    if (invalid) error("Enter a tempo from 20 to 300 BPM")
                 },
             textStyle = style.copy(
                 fontSize = style.fontSize * scale,

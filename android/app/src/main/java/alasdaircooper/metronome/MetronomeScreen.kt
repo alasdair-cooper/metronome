@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -27,7 +26,6 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -72,57 +70,46 @@ fun MetronomeScreen(
     var showSettings by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val colors = MaterialTheme.colorScheme
-    val viewportInsets = centeredViewportInsets()
+    val viewportInsets = tempoViewportInsets()
 
     Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
         BoxWithConstraints(Modifier.windowInsetsPadding(viewportInsets).fillMaxSize()) {
-            Layout(
+            val topSpace = (maxHeight * 0.20f).coerceAtMost(160.dp)
+            Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .heightIn(min = maxHeight)
                     .pointerInput(focus) { detectTapGestures { focus.clearFocus() } }
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                content = {
-                    TempoMarking(view, onTempo)
-                    Row(
-                        Modifier.widthIn(max = 400.dp).fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        StepButton("−", "Decrease tempo", view.bpm > 20u) {
-                            focus.clearFocus()
-                            onAdjust(-1)
-                        }
-                        TempoEditor(view.bpm, onTempo, Modifier.weight(1f))
-                        StepButton("+", "Increase tempo", view.bpm < 300u) {
-                            focus.clearFocus()
-                            onAdjust(1)
-                        }
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(topSpace))
+                TempoMarking(view, onTempo)
+                Row(
+                    Modifier.widthIn(max = 400.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StepButton("−", "Decrease tempo", view.bpm > 20u) {
+                        focus.clearFocus()
+                        onAdjust(-1)
                     }
-                    MetronomeControls(
-                        view = view,
-                        onTap = {
-                            focus.clearFocus()
-                            onTap()
-                        },
-                        onOpenSettings = {
-                            focus.clearFocus()
-                            showSettings = true
-                        },
-                        error = error,
-                        onDismissError = onDismissError,
-                    )
-                },
-            ) { measurables, constraints ->
-                val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-                val (marking, tempo, controls) = measurables.map { it.measure(childConstraints) }
-                // Center against the viewport; let controls below it scroll on short screens.
-                val tempoTop = maxOf(marking.height, (constraints.minHeight - tempo.height) / 2)
-                val controlsTop = tempoTop + tempo.height
-                val width = constraints.maxWidth
-                layout(width, constraints.constrainHeight(controlsTop + controls.height)) {
-                    marking.placeRelative((width - marking.width) / 2, tempoTop - marking.height)
-                    tempo.placeRelative((width - tempo.width) / 2, tempoTop)
-                    controls.placeRelative((width - controls.width) / 2, controlsTop)
+                    TempoEditor(view.bpm, onTempo, Modifier.weight(1f))
+                    StepButton("+", "Increase tempo", view.bpm < 300u) {
+                        focus.clearFocus()
+                        onAdjust(1)
+                    }
                 }
+                MetronomeControls(
+                    view = view,
+                    onTap = {
+                        focus.clearFocus()
+                        onTap()
+                    },
+                    onOpenSettings = {
+                        focus.clearFocus()
+                        showSettings = true
+                    },
+                    error = error,
+                    onDismissError = onDismissError,
+                )
             }
         }
     }
@@ -134,15 +121,13 @@ fun MetronomeScreen(
 }
 
 @Composable
-private fun centeredViewportInsets(): WindowInsets {
-    val safeInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+private fun tempoViewportInsets(): WindowInsets {
+    val safeInsets = WindowInsets.safeDrawing
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
-    // Balance the system insets so the usable viewport shares the display's center.
+    // Keep the tempo centered horizontally even with a cutout on one side.
     val horizontal = maxOf(safeInsets.getLeft(density, direction), safeInsets.getRight(density, direction))
-    val vertical = maxOf(safeInsets.getTop(density), safeInsets.getBottom(density))
-    return WindowInsets(left = horizontal, top = vertical, right = horizontal, bottom = vertical)
-        .union(WindowInsets.ime)
+    return safeInsets.union(WindowInsets(left = horizontal, right = horizontal))
 }
 
 @Composable
@@ -155,9 +140,9 @@ private fun MetronomeControls(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("♩  beats per minute", fontFamily = Sans,
+        Text("bpm", fontFamily = Sans,
             color = colors.onSurfaceVariant, fontSize = 12.sp)
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(32.dp))
         Row(
             Modifier.semantics {
                 contentDescription = if (view.playing) "Beat ${view.beat + 1u} of ${view.beats}"
@@ -177,22 +162,12 @@ private fun MetronomeControls(
                 }
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(24.dp))
         OutlinedButton(onClick = onTap, modifier = Modifier.heightIn(min = 48.dp)) {
             Text("Tap to set tempo", fontSize = 13.sp)
         }
-        Text(
-            "Tap repeatedly in time with the beat",
-            modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center,
-            fontSize = 12.sp, color = colors.onSurfaceVariant,
-        )
-        Text(
-            "Raise media volume to play; set it to zero to stop",
-            modifier = Modifier.padding(top = 12.dp), textAlign = TextAlign.Center,
-            fontSize = 12.sp, color = colors.onSurfaceVariant,
-        )
         Column(
-            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(top = 16.dp),
+            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(top = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             HorizontalDivider(color = colors.outlineVariant)
@@ -229,7 +204,10 @@ private fun TempoMarking(view: ViewModel, onTempo: (UInt) -> Unit) {
             focus.clearFocus()
             expanded = true
         }) {
-            Text(view.marking, fontFamily = Caslon, fontStyle = FontStyle.Italic, fontSize = 30.sp)
+            Text(
+                view.marking, fontFamily = Caslon, fontStyle = FontStyle.Italic,
+                fontSize = 36.sp, lineHeight = 42.sp,
+            )
             Text("▾", Modifier.padding(start = 6.dp))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
