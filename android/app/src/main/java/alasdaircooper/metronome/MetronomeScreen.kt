@@ -13,8 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -136,30 +138,34 @@ fun MetronomeScreen(
                 }
                 Spacer(Modifier.height(24.dp))
                 OutlinedButton(onClick = onTap, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Tap tempo", fontSize = 13.sp)
+                    Text("Tap to set tempo", fontSize = 13.sp)
                 }
                 Text(
-                    if (view.tapCount == 1u) "Keep tapping to set the tempo"
-                    else if (view.playing) "Tap the tempo to stop" else "Tap the tempo to begin",
+                    "Tap repeatedly in time with the beat",
                     modifier = Modifier.padding(top = 14.dp),
                     fontSize = 12.sp, color = colors.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(48.dp))
                 Column(
-                    Modifier.widthIn(max = 480.dp).fillMaxWidth().testTag("configuration")
-                        .clickable(role = Role.Button, onClickLabel = "Edit rhythm") { showSettings = true }
-                        .padding(vertical = 12.dp),
+                    Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(top = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     HorizontalDivider(color = colors.outlineVariant)
-                    Text(subdivisionSymbol(view.subdivision), modifier = Modifier.padding(top = 20.dp),
-                        fontSize = 26.sp, color = colors.primary, fontFamily = FontFamily.Serif)
-                    Text(
-                        "${view.beats} ${if (view.beats == 1u) "beat" else "beats"} · " +
-                            "${subdivisionName(view.subdivision)} · ${if (view.accent) "Accent on 1" else "No accent"}",
-                        modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center,
-                        color = colors.onSurfaceVariant, fontFamily = Sans, fontSize = 12.sp,
-                    )
+                    Column(
+                        Modifier.fillMaxWidth().testTag("configuration").clipToBounds()
+                            .clickable(role = Role.Button, onClickLabel = "Edit rhythm") { showSettings = true }
+                            .padding(top = 20.dp, bottom = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(subdivisionSymbol(view.subdivision),
+                            fontSize = 26.sp, color = colors.primary, fontFamily = FontFamily.Serif)
+                        Text(
+                            "${view.beats} ${if (view.beats == 1u) "beat" else "beats"} · " +
+                                "${subdivisionName(view.subdivision)} · ${if (view.accent) "Accent on 1" else "No accent"}",
+                            modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center,
+                            color = colors.onSurfaceVariant, fontFamily = Sans, fontSize = 12.sp,
+                        )
+                    }
                 }
                 if (error != null) {
                     Text(error, Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -258,12 +264,15 @@ private fun RhythmSettings(
     }
 }
 
-private fun subdivisionName(value: UInt) = when (value) {
-    1u -> "Quarter notes"
-    2u -> "Eighth notes"
-    3u -> "Triplets"
-    else -> "Sixteenth notes"
-}
+@Composable
+private fun subdivisionName(value: UInt) = stringResource(
+    when (value) {
+        1u -> R.string.subdivision_quarter
+        2u -> R.string.subdivision_eighth
+        3u -> R.string.subdivision_triplet
+        else -> R.string.subdivision_sixteenth
+    },
+)
 
 private fun subdivisionSymbol(value: UInt) = when (value) {
     1u -> "♩"

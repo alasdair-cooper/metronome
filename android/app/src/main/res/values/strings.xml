@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Metronome</string>
+    <string name="subdivision_quarter">Quarter notes</string>
+    <string name="subdivision_eighth">Eighth notes</string>
+    <string name="subdivision_triplet">Triplets</string>
+    <string name="subdivision_sixteenth">Sixteenth notes</string>
 </resources>

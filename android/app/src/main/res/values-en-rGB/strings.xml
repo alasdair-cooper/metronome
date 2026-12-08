@@ -1,0 +1,5 @@
+<resources>
+    <string name="subdivision_quarter">Crotchets</string>
+    <string name="subdivision_eighth">Quavers</string>
+    <string name="subdivision_sixteenth">Semiquavers</string>
+</resources>
