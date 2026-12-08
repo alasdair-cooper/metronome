@@ -1,0 +1,46 @@
+[tools]
+rust = { version = "1.97.1", components = "rustfmt,clippy", targets = "aarch64-linux-android,x86_64-linux-android" }
+java = "temurin-21.0.13+9.0.LTS"
+gradle = "8.13"
+android-sdk = "19.0"
+"cargo:boltffi_cli" = "0.29.3"
+
+[tasks.check]
+description = "Check Rust formatting and lints"
+run = [
+  "cargo fmt --all -- --check",
+  "cargo clippy --workspace --all-targets --all-features --locked -- -D warnings",
+]
+
+[tasks.test]
+description = "Test the shared Rust core"
+run = "cargo test --workspace --all-features --locked"
+
+[tasks.android-sdk]
+description = "Install Android SDK packages (review and accept Google's licenses interactively)"
+run = 'sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"'
+
+[tasks.android-types]
+description = "Generate Kotlin message types from the Rust app"
+run = "cargo run --locked -p metronome_core --bin codegen --features codegen -- android/generated/kotlin"
+
+[tasks.android-bindings]
+description = "Build Android native libraries and generate Kotlin bindings"
+depends = ["android-types"]
+dir = "shared"
+run = "boltffi pack android"
+
+[tasks.android-build]
+description = "Build a debug APK (Gradle generates bindings automatically)"
+dir = "android"
+run = "gradle --no-daemon :app:assembleDebug"
+
+[tasks.android-check]
+description = "Run Android lint and JVM tests"
+dir = "android"
+run = "gradle --no-daemon :app:lintDebug :app:testDebugUnitTest"
+
+[tasks.android-test]
+description = "Run metronome UI tests on a connected Android device/emulator"
+dir = "android"
+run = "gradle --no-daemon :app:connectedDebugAndroidTest"

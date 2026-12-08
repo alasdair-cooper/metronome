@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Metronome" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#20251F</item>
+        <item name="android:windowSplashScreenBackground">#20251F</item>
+    </style>
+</resources>

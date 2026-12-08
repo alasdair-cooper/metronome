@@ -1,0 +1,143 @@
+# Metronome
+
+A classical practice metronome built with [Crux](https://redbadger.github.io/crux/),
+Rust, and Kotlin/Jetpack Compose. The interface follows the approved **Study**
+prototype: sage surfaces, a large tempo flanked by −/+, quiet beat indicators,
+and a compact rhythm summary in both light and dark mode.
+
+- Application ID: `alasdaircooper.metronome`
+- Minimum: Android 14 (API 34), matching the Crux example baseline
+- Compile/target SDK: Android 16 (API 36)
+- Native architectures: ARM64 devices/emulators and x86-64 emulators
+
+## Use
+
+- Tap the large tempo to start or stop. There is no separate Start button.
+- Use −/+ to adjust between 20 and 300 quarter-note beats per minute.
+- Tap **Tap tempo** steadily; two taps establish a tempo and up to six taps
+  smooth it. A gap over three seconds begins a new sequence.
+- Tap the rhythm summary to open settings: 1–12 beats per bar, quarter notes,
+  eighth notes, triplets, sixteenth notes, and an optional first-beat accent.
+  **Enter tempo…** in the sheet provides direct numeric entry.
+- Tempo and rhythm are remembered locally. Playback is never restored at launch.
+- Appearance follows the system. Both fonts are bundled, with their OFL licenses
+  in the APK; the app requires no network access.
+
+Playback stops when the app goes into the background, headphones disconnect, or
+another app takes audio focus. It keeps the screen awake while playing. Rotation
+retains the core; there is no background playback service.
+
+## Setup
+
+Install [mise](https://mise.jdx.dev/getting-started.html), then from this directory:
+
+```sh
+mise trust
+mise install
+mise run android-sdk
+```
+
+Review and accept the Android SDK licenses when prompted. The SDK task installs
+platform tools, API 36, build-tools 36.0.0, and NDK 29.0.14206865 using the
+`sdkmanager` supplied by mise. Licenses are not automatically accepted.
+Rust (including Android targets, rustfmt, and Clippy), Java 21, Gradle 8.13,
+Android SDK command-line tools, and the BoltFFI CLI are pinned in `mise.toml`
+and installed by mise. The checked-in official Gradle wrapper is also pinned
+to 8.13 with a distribution checksum for Android Studio compatibility; the
+mise build tasks use mise's Gradle installation.
+
+Use `mise run` or `mise exec -- …` so Java, Rust, and `ANDROID_HOME` are set
+correctly. On macOS, native Rust builds also require Apple's Command Line Tools.
+The initial setup downloads tools and dependencies and needs internet access.
+
+## Build and run
+
+```sh
+mise run android-build
+```
+
+Gradle's `preBuild` runs `mise run android-bindings`, which:
+
+1. Generates Kotlin message types from the Rust app using Crux's type generator.
+2. Uses BoltFFI to build and package the Rust library and Kotlin FFI bindings.
+
+Generated files live in `android/generated/` and are ignored; do not edit them.
+Both message generation and native packaging run on every Android build, while
+Cargo reuses its compilation cache. A direct Gradle build also runs this step,
+but `mise` must be on its PATH.
+
+The debug APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
+Connect an Android 14+ device with USB debugging enabled (or start an ARM64 or
+x86-64 emulator), then:
+
+```sh
+mise exec -- adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+mise exec -- adb shell am start -n alasdaircooper.metronome/.MainActivity
+```
+
+You can also open `android/` in Android Studio. Use the SDK directory printed by
+`mise exec -- printenv ANDROID_HOME` and the Java installation printed by
+`mise where java` in the IDE. Ensure the IDE can find `mise`, or launch it from
+a mise-enabled shell. Android Studio and emulator system images are optional
+and not installed by this project.
+
+## Validation
+
+```sh
+mise run check          # Rust formatting + Clippy, including code generation
+mise run test           # Rust core tests
+mise run android-check # Android lint and JVM tests
+mise run android-test  # Connected-device Compose smoke test
+```
+
+Device tests exercise tempo, playback, configuration, and background stopping
+through the real Rust bridge.
+There are no separate JVM-only tests yet. Rust checks do not require Android SDK
+packages or a connected device.
+
+For an optional ARM64 emulator (macOS on Apple Silicon), install its packages
+through mise's SDK tools, then create and launch a virtual device:
+
+```sh
+mise exec -- sdkmanager "emulator" "system-images;android-36;google_apis;arm64-v8a"
+mise exec -- avdmanager create avd -n metronome -k "system-images;android-36;google_apis;arm64-v8a"
+mise exec -- emulator -avd metronome
+```
+
+Review any additional licenses interactively. On an x86-64 host, use an x86-64
+system image instead. Audible latency and Bluetooth routing should also be
+checked on real hardware.
+
+## Layout
+
+```text
+shared/                 Portable Crux app, native bridge, Kotlin type generator
+android/app/            Native UI, AudioTrack output, and device tests
+shared/boltffi.toml      Android native packaging configuration
+mise.toml               Tool versions and setup/build/check tasks
+```
+
+`shared/src/app.rs` owns tempo limits, tap averaging, playback state, rhythm,
+and the Crux view model. The shell interprets render requests and synchronizes
+native audio with that view. `shared/src/audio.rs` synthesizes 48 kHz mono PCM
+using a fractional sample clock: subdivision never changes the displayed
+quarter-note BPM, and tempo changes preserve phase. The downbeat, other beats,
+and subdivisions have distinct pitches and levels.
+
+Android streams short buffers on an audio-priority worker, not the main/UI
+thread. Beat callbacks come from that stream; queued callbacks from stopped
+sessions are discarded. `MetronomeCore` retains the core across activity
+recreation, owns preferences/audio focus, and releases both bridges when cleared.
+The visual beat follows the generated audio stream; device/output buffering
+can introduce a small visual/audio offset, especially with Bluetooth.
+
+Future platform shells can reuse the Rust app without moving Android code into
+it; add their bindings and packaging only when needed. No other shells or CI
+workflows are included.
+
+## Upstream references
+
+The bridge, code generation, and Android tool versions follow the
+[Crux 0.20.0 counter example](https://github.com/redbadger/crux/tree/a3d1256ecad6a43fbb6abc45b97124e920f72b4f/examples/counter),
+using its matching BoltFFI 0.29.3 release rather than unreleased Crux APIs.
+The Gradle wrapper files come from Gradle 8.13.
