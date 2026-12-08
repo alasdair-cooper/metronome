@@ -14,6 +14,7 @@ and a compact rhythm summary in both light and dark mode.
 
 - Tap the large tempo to start or stop. There is no separate Start button.
 - Use −/+ to adjust between 20 and 300 quarter-note beats per minute.
+- Tap the Italian tempo marking to choose a preset BPM.
 - Tap **Tap to set tempo** repeatedly in time with the beat; two taps establish
   a tempo and up to six taps smooth it. A gap over three seconds begins a new
   sequence.

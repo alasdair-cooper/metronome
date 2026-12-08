@@ -85,8 +85,7 @@ fun MetronomeScreen(
                     Text("cadence", fontFamily = Caslon, fontSize = 23.sp, color = colors.onSurfaceVariant)
                 }
                 Spacer(Modifier.height(topSpace))
-                Text(view.marking, fontFamily = Caslon, fontStyle = FontStyle.Italic,
-                    fontSize = 30.sp, color = colors.primary)
+                TempoMarking(view, onTempo)
                 Row(
                     Modifier.widthIn(max = 400.dp).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -203,6 +202,28 @@ fun MetronomeScreen(
             },
             dismissButton = { TextButton(onClick = { showTempo = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun TempoMarking(view: ViewModel, onTempo: (UInt) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { expanded = true }) {
+            Text(view.marking, fontFamily = Caslon, fontStyle = FontStyle.Italic, fontSize = 30.sp)
+            Text("▾", Modifier.padding(start = 6.dp))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            view.tempoPresets.forEach { preset ->
+                DropdownMenuItem(
+                    text = { Text("${preset.name} · ${preset.bpm} BPM") },
+                    onClick = {
+                        expanded = false
+                        onTempo(preset.bpm)
+                    },
+                )
+            }
+        }
     }
 }
 

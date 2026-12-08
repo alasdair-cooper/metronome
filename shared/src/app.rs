@@ -68,12 +68,19 @@ impl Default for Model {
 pub struct ViewModel {
     pub bpm: u32,
     pub marking: String,
+    pub tempo_presets: Vec<TempoPreset>,
     pub beats: u32,
     pub subdivision: u32,
     pub accent: bool,
     pub playing: bool,
     pub beat: u32,
     pub tap_count: u32,
+}
+
+#[derive(Facet, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TempoPreset {
+    pub name: String,
+    pub bpm: u32,
 }
 
 #[derive(Default)]
@@ -151,6 +158,13 @@ impl App for Metronome {
         ViewModel {
             bpm: model.bpm,
             marking: tempo_marking(model.bpm).into(),
+            tempo_presets: TEMPO_MARKINGS
+                .iter()
+                .map(|&(_, name, bpm)| TempoPreset {
+                    name: name.into(),
+                    bpm,
+                })
+                .collect(),
             beats: model.beats,
             subdivision: model.subdivision,
             accent: model.accent,
@@ -161,18 +175,24 @@ impl App for Metronome {
     }
 }
 
-// Conventional ranges overlap; these labels are guidance, not musical rules.
+// Upper limit, marking, and suggested BPM. Conventional ranges overlap.
+const TEMPO_MARKINGS: [(u32, &str, u32); 8] = [
+    (39, "Grave", 30),
+    (59, "Largo", 50),
+    (75, "Adagio", 72),
+    (107, "Andante", 92),
+    (119, "Moderato", 112),
+    (167, "Allegro", 140),
+    (199, "Presto", 184),
+    (MAX_BPM, "Prestissimo", 220),
+];
+
 fn tempo_marking(bpm: u32) -> &'static str {
-    match bpm {
-        ..=39 => "Grave",
-        40..=59 => "Largo",
-        60..=75 => "Adagio",
-        76..=107 => "Andante",
-        108..=119 => "Moderato",
-        120..=167 => "Allegro",
-        168..=199 => "Presto",
-        _ => "Prestissimo",
-    }
+    TEMPO_MARKINGS
+        .iter()
+        .find(|&&(limit, _, _)| bpm <= limit)
+        .expect("model tempo is within bounds")
+        .1
 }
 
 #[cfg(test)]

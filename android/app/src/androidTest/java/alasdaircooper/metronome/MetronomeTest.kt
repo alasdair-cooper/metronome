@@ -38,6 +38,14 @@ class MetronomeTest {
     }
 
     @Test
+    fun selectsTempoFromAMarking() {
+        compose.onNodeWithText("Adagio").performClick()
+        compose.onNodeWithText("Moderato · 112 BPM").performClick()
+        compose.onNodeWithText("Moderato").assertIsDisplayed()
+        compose.onNodeWithText("112").assertIsDisplayed()
+    }
+
+    @Test
     fun configurationControlsStayInTheSheet() {
         compose.onNodeWithTag("configuration").performScrollTo().performClick()
         compose.onNodeWithText("Rhythm").assertIsDisplayed()
