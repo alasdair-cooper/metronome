@@ -1,0 +1,242 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("../../android/app/src/main/res/font/dm_sans.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Libre Caslon Display";
+  src: url("../../android/app/src/main/res/font/libre_caslon_display.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --background: #f5f6ef;
+  --text: #303a2d;
+  --primary: #52644a;
+  --muted: #616d5a;
+  --surface: #e4e9dc;
+  --outline: #c5cdbb;
+  --divider: #dce1d3;
+  background: var(--background);
+  color: var(--text);
+  font: 1rem "DM Sans", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #20251f;
+    --text: #e0e6d8;
+    --primary: #bbcfa8;
+    --muted: #a7b39f;
+    --surface: #333e2e;
+    --outline: #55634c;
+    --divider: #374131;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  width: min(100%, 32rem);
+  min-height: 100svh;
+  margin-inline: auto;
+  padding: 2rem 1.25rem;
+  text-align: center;
+}
+
+h1 {
+  margin: 0 0 clamp(1.5rem, 6vh, 3.5rem);
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+
+button, input, select { font: inherit; }
+
+button, select {
+  min-height: 3rem;
+  cursor: pointer;
+}
+
+button {
+  padding: .5rem 1rem;
+  border: 1px solid var(--outline);
+  border-radius: 1.5rem;
+  background: transparent;
+  color: var(--text);
+}
+
+button:hover:not(:disabled) { border-color: var(--primary); }
+button:disabled { cursor: default; opacity: .45; }
+
+:focus-visible, .marking:has(select:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+
+.marking {
+  display: inline-flex;
+  align-items: center;
+  gap: .2rem;
+  position: relative;
+  max-width: 100%;
+  min-height: 3rem;
+  padding-inline: .5rem;
+  border-radius: .4rem;
+  color: var(--primary);
+}
+
+.marking-label {
+  font: italic 2rem "Libre Caslon Display", Georgia, serif;
+}
+
+/* Keep the native menu, but size the closed control to the current marking. */
+.marking select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.tempo {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) 3rem;
+  column-gap: .75rem;
+  align-items: center;
+  max-width: 25rem;
+  margin-inline: auto;
+}
+
+.step {
+  width: 3rem;
+  padding: 0;
+  border-color: transparent;
+  background: var(--surface);
+  font-size: 1.55rem;
+}
+
+#tempo {
+  appearance: textfield;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: .4rem;
+  background: transparent;
+  color: var(--text);
+  font: clamp(4.75rem, 23vw, 8rem)/1 "Libre Caslon Display", Georgia, serif;
+  text-align: center;
+}
+
+#tempo::-webkit-inner-spin-button, #tempo::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.caption, #status, noscript {
+  margin: .5rem 0 0;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.beat-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(.4rem, 2vw, .7rem);
+  min-height: .75rem;
+  margin: 1.5rem 0 1.25rem;
+}
+
+.dot {
+  width: .65rem;
+  height: .65rem;
+  border-radius: 50%;
+  background: var(--outline);
+  transform: scale(.75);
+}
+
+.dot.downbeat, .dot.active { transform: scale(1); }
+.dot.active, .beat-dots:not(.playing) .downbeat { background: var(--primary); }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .75rem;
+}
+
+.play {
+  min-width: 5.75rem;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--background);
+}
+
+.play:hover { box-shadow: inset 0 0 0 1px var(--background); }
+
+.rhythm {
+  display: grid;
+  justify-items: center;
+  gap: .4rem;
+  width: 100%;
+  margin-top: 1.5rem;
+  padding: .8rem .25rem;
+  border: 0;
+  border-top: 1px solid var(--divider);
+  border-radius: 0;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+#subdivision-symbol {
+  color: var(--primary);
+  font: 1.6rem Georgia, serif;
+}
+
+dialog {
+  width: min(calc(100% - 2rem), 26rem);
+  max-height: calc(100% - 2rem);
+  padding: 1.5rem;
+  border: 1px solid var(--outline);
+  border-radius: 1.25rem;
+  background: var(--background);
+  color: var(--text);
+}
+
+dialog::backdrop { background: rgb(0 0 0 / 45%); }
+dialog h2 { margin: 0 0 1rem; font-size: 1.25rem; }
+
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem .75rem;
+  min-height: 3.5rem;
+}
+
+.setting select {
+  max-width: 100%;
+  padding: .25rem .5rem;
+  border: 1px solid var(--outline);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+#accent {
+  width: 1.4rem;
+  height: 1.4rem;
+  accent-color: var(--primary);
+}
+
+.done { width: 100%; margin-top: 1rem; }

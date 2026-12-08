@@ -1,7 +1,8 @@
 # Metronome
 
 A classical practice metronome built with [Crux](https://redbadger.github.io/crux/),
-Rust, and Kotlin/Jetpack Compose. The interface follows the approved **Study**
+Rust, a Kotlin/Jetpack Compose Android app, and a SolidJS 2.0 browser client.
+The interface follows the approved **Study**
 prototype: sage surfaces, a large tempo flanked by −/+, quiet beat indicators,
 and a compact rhythm summary in both light and dark mode.
 
@@ -10,7 +11,25 @@ and a compact rhythm summary in both light and dark mode.
 - Compile/target SDK: Android 16 (API 36)
 - Native architectures: ARM64 devices/emulators and x86-64 emulators
 
-## Use
+## Web client
+
+With [mise](https://mise.jdx.dev/getting-started.html) and Python 3 installed, run
+from the repository root:
+
+```sh
+mise trust
+mise install rust cargo:wasm-bindgen-cli node
+mise run web-serve
+```
+
+Open [http://localhost:8000](http://localhost:8000) and press **Play**. Playback
+stops when the tab is hidden. Tempo and rhythm are saved in the browser, and
+appearance follows the system.
+
+`mise run web-build` builds a self-contained static site in `web/dist/`. Serve
+that directory over HTTP(S) with `.wasm` files served as `application/wasm`.
+
+## Android use
 
 - While the app is open, raise media volume above zero to play or set it to
   zero to stop. The device's volume buttons control media volume in the app.
@@ -115,8 +134,9 @@ checked on real hardware.
 ## Layout
 
 ```text
-shared/                 Portable Crux app, native bridge, Kotlin type generator
+shared/                 Portable Crux app, native and web bindings, Kotlin type generator
 android/app/            Native UI, AudioTrack output, and device tests
+web/src/                SolidJS UI and Web Audio playback
 shared/boltffi.toml      Android native packaging configuration
 mise.toml               Tool versions and setup/build/check tasks
 ```
@@ -135,9 +155,9 @@ recreation, owns preferences/audio focus, and releases both bridges when cleared
 The visual beat follows the generated audio stream; device/output buffering
 can introduce a small visual/audio offset, especially with Bluetooth.
 
-Future platform shells can reuse the Rust app without moving Android code into
-it; add their bindings and packaging only when needed. No other shells or CI
-workflows are included.
+The browser loads the same Rust app and synthesizer through WebAssembly.
+It schedules short PCM buffers ahead on the Web Audio clock and uses the output
+clock to update beat indicators.
 
 ## Upstream references
 

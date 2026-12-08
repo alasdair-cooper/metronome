@@ -1,9 +1,11 @@
 [tools]
-rust = { version = "1.97.1", components = "rustfmt,clippy", targets = "aarch64-linux-android,x86_64-linux-android" }
+rust = { version = "1.97.1", components = "rustfmt,clippy", targets = "aarch64-linux-android,x86_64-linux-android,wasm32-unknown-unknown" }
 java = "temurin-21.0.13+9.0.LTS"
 gradle = "8.13"
 android-sdk = "19.0"
 "cargo:boltffi_cli" = "0.29.3"
+"cargo:wasm-bindgen-cli" = "0.2.130"
+node = "26.14.0"
 
 [tasks.check]
 description = "Check Rust formatting and lints"
@@ -15,6 +17,29 @@ run = [
 [tasks.test]
 description = "Test the shared Rust core"
 run = "cargo test --workspace --all-features --locked"
+
+[tasks.web-bindings]
+description = "Generate browser WebAssembly bindings"
+run = [
+  "cargo build --locked -p metronome_core --lib --release --target wasm32-unknown-unknown",
+  "wasm-bindgen --target web --out-dir web/generated --no-typescript target/wasm32-unknown-unknown/release/metronome_core.wasm",
+]
+
+[tasks.web-build]
+description = "Build the static browser client into web/dist"
+depends = ["web-bindings"]
+dir = "web"
+run = [
+  "npm ci",
+  "npm run build",
+  "mkdir -p dist/licenses",
+  "cp ../android/licenses/*.txt dist/licenses/",
+]
+
+[tasks.web-serve]
+description = "Serve the browser client at http://localhost:8000"
+depends = ["web-build"]
+run = "python3 -m http.server 8000 --bind 127.0.0.1 --directory web/dist"
 
 [tasks.android-sdk]
 description = "Install Android SDK packages (review and accept Google's licenses interactively)"
