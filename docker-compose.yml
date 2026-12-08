@@ -1,0 +1,6 @@
+services:
+  metronome:
+    image: ghcr.io/alasdair-cooper/metronome:latest
+    ports:
+      - "10003:80"
+    restart: unless-stopped

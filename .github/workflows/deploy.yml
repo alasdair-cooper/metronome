@@ -1,0 +1,81 @@
+name: Deploy web metronome
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: metronome-production
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/alasdair-cooper/metronome:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    if: vars.VPS_SSH_KNOWN_HOSTS != ''
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      VPS_SSH_DESTINATION: ${{ vars.VPS_SSH_DESTINATION }}
+      VPS_SSH_KNOWN_HOSTS: ${{ vars.VPS_SSH_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
+
+      - name: Configure SSH host verification
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
+
+      - name: Copy Compose file
+        run: |
+          ssh -o StrictHostKeyChecking=yes "$VPS_SSH_DESTINATION" \
+            'mkdir -p ~/alasdair-cooper/metronome'
+          rsync -e 'ssh -o StrictHostKeyChecking=yes' docker-compose.yml \
+            "$VPS_SSH_DESTINATION:alasdair-cooper/metronome/"
+
+      - name: Update the Podman service
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s\n' "$GHCR_TOKEN" | ssh -o StrictHostKeyChecking=yes "$VPS_SSH_DESTINATION" "
+            set -eu
+            cd ~/alasdair-cooper/metronome
+            export DOCKER_CONFIG=\$(mktemp -d)
+            trap 'rm -f \"\$DOCKER_CONFIG/config.json\"; rmdir \"\$DOCKER_CONFIG\"' EXIT
+            export REGISTRY_AUTH_FILE=\"\$DOCKER_CONFIG/config.json\"
+            podman login --compat-auth-file \"\$REGISTRY_AUTH_FILE\" --username '$GHCR_USER' --password-stdin ghcr.io
+            podman compose pull
+            podman compose up -d --force-recreate
+            curl --fail --silent --show-error --retry 5 --retry-connrefused http://127.0.0.1:10003/ -o /dev/null
+          "
