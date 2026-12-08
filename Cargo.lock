@@ -789,7 +789,6 @@ dependencies = [
  "crux_core",
  "facet",
  "serde",
- "serde_json",
  "wasm-bindgen",
 ]
 

@@ -142,8 +142,10 @@ mise.toml               Tool versions and setup/build/check tasks
 ```
 
 `shared/src/app.rs` owns tempo limits, tap averaging, playback state, rhythm,
-and the Crux view model. The shell interprets render requests and synchronizes
-native audio with that view. `shared/src/audio.rs` synthesizes 48 kHz mono PCM
+and the Crux view model. The core requests settings loads and saves, and tells
+each shell when to start, stop, or reconfigure playback. The shells own their
+storage and audio APIs and report audio interruptions back to the core.
+`shared/src/audio.rs` synthesizes 48 kHz mono PCM
 using a fractional sample clock: subdivision never changes the displayed
 quarter-note BPM, and tempo changes preserve phase. The downbeat, other beats,
 and subdivisions have distinct pitches and levels.
@@ -151,7 +153,8 @@ and subdivisions have distinct pitches and levels.
 Android streams short buffers on an audio-priority worker, not the main/UI
 thread. Beat callbacks come from that stream; queued callbacks from stopped
 sessions are discarded. `MetronomeCore` retains the core across activity
-recreation, owns preferences/audio focus, and releases both bridges when cleared.
+recreation, handles preferences, and releases the bridges when cleared.
+`MetronomeAudio` handles audio focus.
 The visual beat follows the generated audio stream; device/output buffering
 can introduce a small visual/audio offset, especially with Bluetooth.
 

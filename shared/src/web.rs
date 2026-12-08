@@ -1,27 +1,39 @@
 //! Browser bindings for the shared app and PCM synthesizer.
-use crux_core::Core;
+use crux_core::{
+    Core,
+    bridge::{Bridge, EffectId, JsonFfiFormat},
+};
 use wasm_bindgen::prelude::*;
 
 use crate::{Metronome, audio::AudioFfi};
 
 #[wasm_bindgen]
-pub struct WebCore(Core<Metronome>);
+pub struct WebCore(Bridge<Metronome, JsonFfiFormat>);
 
 #[wasm_bindgen]
 impl WebCore {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
-        Self(Core::new())
+        Self(Bridge::new(Core::new()))
     }
 
     pub fn update(&self, event: &str) -> Result<String, JsError> {
-        // All current effects are render requests; return the fresh view directly.
-        self.0.process_event(serde_json::from_str(event)?);
-        self.view()
+        let mut effects = Vec::new();
+        self.0.update(event.as_bytes(), &mut effects)?;
+        String::from_utf8(effects).map_err(JsError::from)
+    }
+
+    pub fn resolve(&self, id: u32, response: &str) -> Result<String, JsError> {
+        let mut effects = Vec::new();
+        self.0
+            .resolve(EffectId(id), response.as_bytes(), &mut effects)?;
+        String::from_utf8(effects).map_err(JsError::from)
     }
 
     pub fn view(&self) -> Result<String, JsError> {
-        Ok(serde_json::to_string(&self.0.view())?)
+        let mut view = Vec::new();
+        self.0.view(&mut view)?;
+        String::from_utf8(view).map_err(JsError::from)
     }
 }
 

@@ -13,7 +13,7 @@ const SUBDIVISIONS = navigator.language.toLowerCase() === "en-gb"
   : ["Quarter notes", "Eighth notes", "Triplets", "Sixteenth notes"];
 const STORAGE_KEY = "metronome.settings";
 
-function readSettings() {
+function readSettings(defaults) {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     const isUnsigned = value => Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
@@ -24,19 +24,11 @@ function readSettings() {
   } catch {
     // The client still works if storage is unavailable or the entry is invalid.
   }
+  return defaults;
 }
 
 function Metronome({ core }) {
-  const update = event => JSON.parse(core.update(JSON.stringify(event)));
-  const saved = readSettings();
-  let currentView;
-  if (saved) {
-    const { bpm, beats, subdivision, accent } = saved;
-    update({ SetTempo: { bpm } });
-    currentView = update({ Configure: { beats, subdivision, accent } });
-  } else {
-    currentView = JSON.parse(core.view());
-  }
+  let currentView = JSON.parse(core.view());
   const presets = currentView.tempo_presets;
   const [view, setView] = createSignal(currentView);
   const [status, setStatus] = createSignal("");
@@ -46,35 +38,50 @@ function Metronome({ core }) {
   let rhythmDialog;
 
   function dispatch(event) {
-    const previous = currentView;
-    // Keep the audio callbacks and successive events on the latest Rust view;
-    // Solid commits the corresponding DOM update on the next microtask.
-    currentView = update(event);
-    setView(currentView);
-    const { bpm, beats, subdivision, accent } = currentView;
-    if (bpm !== previous.bpm || beats !== previous.beats ||
-        subdivision !== previous.subdivision || accent !== previous.accent) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ bpm, beats, subdivision, accent }));
-      } catch {
-        // Storage can be disabled or full.
+    handleRequests(core.update(JSON.stringify(event)));
+  }
+
+  function handleRequests(requests) {
+    for (const { id, effect } of JSON.parse(requests)) {
+      if ("Render" in effect) {
+        // Event handlers need the latest view even before Solid commits the DOM update.
+        currentView = JSON.parse(core.view());
+        setView(currentView);
+      } else if (effect.LoadSettings) {
+        const settings = readSettings(effect.LoadSettings.defaults);
+        handleRequests(core.resolve(id, JSON.stringify(settings)));
+      } else if (effect.SaveSettings) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(effect.SaveSettings.settings));
+        } catch {
+          // Storage can be disabled or full.
+        }
+      } else if (effect.Playback) {
+        const operation = effect.Playback;
+        if (operation === "Stop") {
+          playback.stop();
+        } else if (operation.Start) {
+          // Invoke start in the Play click handler so Web Audio can use the user gesture.
+          void playback.start(operation.Start);
+        } else if (operation.Configure) {
+          playback.configure(operation.Configure);
+        }
       }
     }
   }
 
   function stop() {
-    playback.stop();
     if (currentView.playing) dispatch("Stop");
   }
 
   const playback = new Playback(
-    () => currentView,
     index => dispatch({ Beat: { index } }),
     message => {
-      stop();
+      dispatch("PlaybackInterrupted");
       setStatus(message);
     },
   );
+  dispatch("Initialize");
 
   onSettled(() => {
     const onVisibilityChange = () => {
@@ -115,12 +122,7 @@ function Metronome({ core }) {
   function togglePlayback() {
     tempoInput.blur();
     setStatus("");
-    if (currentView.playing) {
-      stop();
-    } else {
-      dispatch("Start");
-      void playback.start();
-    }
+    dispatch("TogglePlayback");
   }
 
   function configure(change) {

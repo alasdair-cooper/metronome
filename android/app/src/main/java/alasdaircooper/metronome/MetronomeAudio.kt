@@ -13,13 +13,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-internal data class AudioSettings(
-    val bpm: UInt,
-    val beats: UInt,
-    val subdivision: UInt,
-    val accent: Boolean,
-)
-
 /** Android owns the output device; Rust supplies sample-clocked PCM.
  * All public methods and callbacks run on the main thread. Only the worker
  * accesses AudioFfi, and a session token rejects callbacks from stopped sessions.
@@ -29,7 +22,7 @@ internal class MetronomeAudio(
     private val onBeat: (UInt) -> Unit,
     private val onInterrupted: (String?) -> Unit,
 ) : AutoCloseable {
-    private class Session(settings: AudioSettings) {
+    private class Session(settings: Settings) {
         val settings = AtomicReference(settings)
         val stopped = AtomicBoolean(false)
         var track: AudioTrack? = null // guarded by trackLock
@@ -49,18 +42,13 @@ internal class MetronomeAudio(
         .setAudioAttributes(attributes)
         .setOnAudioFocusChangeListener({ change ->
             if (change < 0 && session != null) {
-                stop()
                 onInterrupted(null)
             }
         }, main)
         .build()
 
-    fun update(settings: AudioSettings, playing: Boolean): Boolean {
+    fun start(settings: Settings): Boolean {
         if (closed) return false
-        if (!playing) {
-            stop()
-            return true
-        }
         session?.let {
             it.settings.set(settings)
             return true
@@ -72,6 +60,10 @@ internal class MetronomeAudio(
         session = next
         worker.execute { play(next) }
         return true
+    }
+
+    fun configure(settings: Settings) {
+        session?.settings?.set(settings)
     }
 
     private fun play(current: Session) {
@@ -128,7 +120,6 @@ internal class MetronomeAudio(
             if (!current.stopped.get()) {
                 main.post {
                     if (!closed && session === current) {
-                        stop()
                         onInterrupted("Audio unavailable. Check your output device and try again.")
                     }
                 }

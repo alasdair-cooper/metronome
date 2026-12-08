@@ -10,13 +10,12 @@ export class Playback {
   #context;
   #session;
 
-  constructor(readView, onBeat, onError) {
-    this.readView = readView;
+  constructor(onBeat, onError) {
     this.onBeat = onBeat;
     this.onError = onError;
   }
 
-  async start() {
+  async start(settings) {
     let session;
     try {
       if (!this.#context || this.#context.state === "closed") {
@@ -29,7 +28,7 @@ export class Playback {
         this.#context = context;
       }
       const context = this.#context;
-      session = { synth: new WebAudio(), sources: new Set(), beats: [], nextTime: 0 };
+      session = { settings, synth: new WebAudio(), sources: new Set(), beats: [], nextTime: 0 };
       this.#session = session;
       await context.resume();
       if (this.#session !== session) return;
@@ -60,8 +59,12 @@ export class Playback {
     }
   }
 
+  configure(settings) {
+    if (this.#session) this.#session.settings = settings;
+  }
+
   #schedule(session, context) {
-    const { bpm, beats, subdivision, accent } = this.readView();
+    const { bpm, beats, subdivision, accent } = session.settings;
     const now = context.currentTime;
     // After a long main-thread pause, resume from the next sample without queuing
     // an audible burst of clicks whose scheduled times have already passed.

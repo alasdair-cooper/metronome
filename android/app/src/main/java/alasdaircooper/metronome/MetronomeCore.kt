@@ -25,10 +25,7 @@ class MetronomeCore(application: Application) : androidx.lifecycle.AndroidViewMo
     private val audio = MetronomeAudio(
         application,
         onBeat = { update(Event.Beat(it)) },
-        onInterrupted = { message ->
-            update(Event.Stop)
-            audioError = message
-        },
+        onInterrupted = ::playbackInterrupted,
     )
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -37,42 +34,62 @@ class MetronomeCore(application: Application) : androidx.lifecycle.AndroidViewMo
     }
 
     init {
-        val savedBpm = preferences.getInt("bpm", 72).coerceIn(20, 300).toUInt()
-        val savedBeats = preferences.getInt("beats", 3).coerceIn(1, 12).toUInt()
-        val savedSubdivision = preferences.getInt("subdivision", 2).coerceIn(1, 4).toUInt()
-        val savedAccent = preferences.getBoolean("accent", true)
         application.registerReceiver(
             noisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
             Context.RECEIVER_NOT_EXPORTED,
         )
-        update(Event.SetTempo(savedBpm))
-        update(Event.Configure(
-            savedBeats, savedSubdivision, savedAccent,
-        ))
+        update(Event.Initialize)
     }
 
     fun update(event: Event) {
         if (cleared) return
-        val previous = view
-        val requests = Requests.bincodeDeserialize(core.update(event.bincodeSerialize())).value
-        for (request in requests) {
-            when (request.effect) {
+        handleRequests(core.update(event.bincodeSerialize()))
+    }
+
+    private fun handleRequests(bytes: ByteArray) {
+        for (request in Requests.bincodeDeserialize(bytes).value) {
+            when (val effect = request.effect) {
                 is Effect.Render -> view = ViewModel.bincodeDeserialize(core.view())
+                is Effect.LoadSettings -> {
+                    val settings = loadSettings(effect.value.defaults)
+                    handleRequests(core.resolve(request.id, settings.bincodeSerialize()))
+                }
+                is Effect.SaveSettings -> saveSettings(effect.value.settings)
+                is Effect.Playback -> when (val operation = effect.value) {
+                    is PlaybackOperation.Start -> {
+                        if (!audio.start(operation.value)) {
+                            playbackInterrupted("Audio is in use by another app. Try again when it is available.")
+                        }
+                    }
+                    is PlaybackOperation.Configure -> audio.configure(operation.value)
+                    PlaybackOperation.Stop -> audio.stop()
+                }
             }
         }
-        val settings = AudioSettings(view.bpm, view.beats, view.subdivision, view.accent)
-        if (!audio.update(settings, view.playing)) {
-            update(Event.Stop)
-            audioError = "Audio is in use by another app. Try again when it is available."
-        }
-        if (previous.bpm != view.bpm || previous.beats != view.beats ||
-            previous.subdivision != view.subdivision || previous.accent != view.accent
-        ) {
-            preferences.edit().putInt("bpm", view.bpm.toInt())
-                .putInt("beats", view.beats.toInt())
-                .putInt("subdivision", view.subdivision.toInt())
-                .putBoolean("accent", view.accent).apply()
-        }
+    }
+
+    private fun loadSettings(defaults: Settings): Settings {
+        val stored = preferences.all
+        fun number(key: String, fallback: UInt) =
+            (stored[key] as? Int)?.coerceAtLeast(0)?.toUInt() ?: fallback
+        return Settings(
+            number("bpm", defaults.bpm),
+            number("beats", defaults.beats),
+            number("subdivision", defaults.subdivision),
+            stored["accent"] as? Boolean ?: defaults.accent,
+        )
+    }
+
+    private fun saveSettings(settings: Settings) {
+        preferences.edit().putInt("bpm", settings.bpm.toInt())
+            .putInt("beats", settings.beats.toInt())
+            .putInt("subdivision", settings.subdivision.toInt())
+            .putBoolean("accent", settings.accent).apply()
+    }
+
+    private fun playbackInterrupted(message: String?) {
+        update(Event.PlaybackInterrupted)
+        audioError = message
     }
 
     fun setMediaAudible(audible: Boolean) {
