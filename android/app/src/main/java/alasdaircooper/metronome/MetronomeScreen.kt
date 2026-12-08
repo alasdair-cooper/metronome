@@ -17,7 +17,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
@@ -70,9 +72,10 @@ fun MetronomeScreen(
     var showSettings by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val colors = MaterialTheme.colorScheme
+    val viewportInsets = centeredViewportInsets()
 
     Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
-        BoxWithConstraints(Modifier.safeDrawingPadding().fillMaxSize()) {
+        BoxWithConstraints(Modifier.windowInsetsPadding(viewportInsets).fillMaxSize()) {
             Layout(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .heightIn(min = maxHeight)
@@ -128,6 +131,18 @@ fun MetronomeScreen(
             RhythmSettings(view, onConfigure, onDone = { showSettings = false })
         }
     }
+}
+
+@Composable
+private fun centeredViewportInsets(): WindowInsets {
+    val safeInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    // Balance the system insets so the usable viewport shares the display's center.
+    val horizontal = maxOf(safeInsets.getLeft(density, direction), safeInsets.getRight(density, direction))
+    val vertical = maxOf(safeInsets.getTop(density), safeInsets.getBottom(density))
+    return WindowInsets(left = horizontal, top = vertical, right = horizontal, bottom = vertical)
+        .union(WindowInsets.ime)
 }
 
 @Composable
