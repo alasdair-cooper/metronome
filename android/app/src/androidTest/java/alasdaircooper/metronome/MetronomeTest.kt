@@ -1,13 +1,21 @@
 package alasdaircooper.metronome
 
+import android.Manifest
+import android.media.AudioManager
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
@@ -18,14 +26,21 @@ class MetronomeTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
+    private val audioManager by lazy { compose.activity.getSystemService(AudioManager::class.java) }
+    private var originalVolume: Int? = null
+
     @Before
     fun resetCore() {
         compose.runOnIdle {
             val core = ViewModelProvider(compose.activity)[MetronomeCore::class.java]
-            core.stop()
             core.update(Event.SetTempo(72u))
             core.update(Event.Configure(3u, 2u, true))
         }
+    }
+
+    @After
+    fun restoreVolume() {
+        originalVolume?.let { setVolume(it) }
     }
 
     @Test
@@ -56,20 +71,46 @@ class MetronomeTest {
     }
 
     @Test
-    fun tappingTheTempoStartsAndStopsWithoutAStartButton() {
-        compose.onNodeWithTag("tempo").performClick()
-        compose.waitUntil(5_000) {
-            ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.playing
-        }
-        compose.onNodeWithTag("tempo").performClick()
+    fun editsTempoInline() {
+        val tempo = compose.onNodeWithTag("tempo")
+        tempo.performTouchInput { click() }
+        tempo.performTextReplacement("128")
+        tempo.performImeAction()
+        compose.onNodeWithText("128").assertIsDisplayed()
         compose.runOnIdle {
-            assertFalse(ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.playing)
+            assertEquals(128u, ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.bpm)
         }
     }
 
     @Test
+    fun stepButtonsStayPutAcrossDigitCounts() {
+        compose.runOnIdle {
+            ViewModelProvider(compose.activity)[MetronomeCore::class.java].update(Event.SetTempo(99u))
+        }
+        val decrease = compose.onNodeWithContentDescription("Decrease tempo")
+        val increase = compose.onNodeWithContentDescription("Increase tempo")
+        val before = listOf(decrease, increase).map { it.fetchSemanticsNode().boundsInRoot }
+        increase.performClick()
+        compose.onNodeWithText("100").assertIsDisplayed()
+        assertEquals(before, listOf(decrease, increase).map { it.fetchSemanticsNode().boundsInRoot })
+    }
+
+    @Test
+    fun mediaVolumeStartsAndStopsPlayback() {
+        setVolume(0)
+        waitForPlayback(false)
+        setVolume(1)
+        waitForPlayback(true)
+        setVolume(0)
+        waitForPlayback(false)
+    }
+
+    @Test
     fun backgroundingStopsPlayback() {
-        compose.onNodeWithTag("tempo").performClick()
+        setVolume(0)
+        waitForPlayback(false)
+        setVolume(1)
+        waitForPlayback(true)
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         compose.activityRule.scenario.onActivity {
             assertFalse(ViewModelProvider(it)[MetronomeCore::class.java].view.playing)
@@ -91,6 +132,26 @@ class MetronomeTest {
             assertEquals(5u, view.beats)
             assertEquals(3u, view.subdivision)
             assertFalse(view.accent)
+        }
+    }
+
+    private fun setVolume(index: Int) {
+        val stream = AudioManager.STREAM_MUSIC
+        if (originalVolume == null) originalVolume = audioManager.getStreamVolume(stream)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.adoptShellPermissionIdentity(Manifest.permission.MODIFY_AUDIO_SETTINGS)
+        try {
+            audioManager.setStreamVolume(stream, index, 0)
+        } finally {
+            automation.dropShellPermissionIdentity()
+        }
+    }
+
+    private fun waitForPlayback(playing: Boolean) {
+        compose.waitUntil(5_000) {
+            compose.runOnUiThread {
+                ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.playing == playing
+            }
         }
     }
 }

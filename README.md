@@ -12,17 +12,18 @@ and a compact rhythm summary in both light and dark mode.
 
 ## Use
 
-- Tap the large tempo to start or stop. There is no separate Start button.
-- Use −/+ to adjust between 20 and 300 quarter-note beats per minute.
+- While the app is open, raise media volume above zero to play or set it to
+  zero to stop. The device's volume buttons control media volume in the app.
+- Use −/+ or tap the large number to edit the tempo inline (20–300 BPM).
 - Tap the Italian tempo marking to choose a preset BPM.
 - Tap **Tap to set tempo** repeatedly in time with the beat; two taps establish
   a tempo and up to six taps smooth it. A gap over three seconds begins a new
   sequence.
 - Tap the rhythm summary to open settings: 1–12 beats per bar, quarter notes,
   eighth notes, triplets, sixteenth notes, and an optional first-beat accent.
-  UK English uses crotchets, quavers, and semiquavers. **Enter tempo…** in the
-  sheet provides direct numeric entry.
-- Tempo and rhythm are remembered locally. Playback is never restored at launch.
+  UK English uses crotchets, quavers, and semiquavers.
+- Tempo and rhythm are remembered locally. Playback at launch follows the media
+  volume.
 - Appearance follows the system. Both fonts are bundled, with their OFL licenses
   in the APK; the app requires no network access.
 

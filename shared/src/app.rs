@@ -94,7 +94,12 @@ impl App for Metronome {
 
     fn update(&self, event: Event, model: &mut Model) -> Command<Effect, Event> {
         match event {
-            Event::Start => {}
+            Event::Start => {
+                if !model.playing {
+                    model.playing = true;
+                    model.beat = 0;
+                }
+            }
             Event::AdjustTempo { delta } => {
                 model.bpm = model
                     .bpm
@@ -268,14 +273,15 @@ mod tests {
     #[test]
     fn stop_ignores_late_beats_and_restart_begins_at_the_downbeat() {
         let mut model = Model::default();
-        send(&mut model, Event::TogglePlayback);
+        send(&mut model, Event::Start);
         send(&mut model, Event::Beat { index: 2 });
+        send(&mut model, Event::Start);
         assert_eq!(model.beat, 2);
         send(&mut model, Event::Stop);
         send(&mut model, Event::Beat { index: 1 });
         assert_eq!(model.beat, 0);
         assert!(!model.playing);
-        send(&mut model, Event::TogglePlayback);
+        send(&mut model, Event::Start);
         assert!(model.playing);
         assert_eq!(model.beat, 0);
     }

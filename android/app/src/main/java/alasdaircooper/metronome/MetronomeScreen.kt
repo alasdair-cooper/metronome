@@ -2,12 +2,12 @@ package alasdaircooper.metronome
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,14 +15,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -58,7 +61,6 @@ fun StudyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
 fun MetronomeScreen(
     view: ViewModel,
     onAdjust: (Int) -> Unit,
-    onToggle: () -> Unit,
     onTap: () -> Unit,
     onConfigure: (UInt, UInt, Boolean) -> Unit,
     onTempo: (UInt) -> Unit,
@@ -66,150 +68,152 @@ fun MetronomeScreen(
     onDismissError: () -> Unit = {},
 ) {
     var showSettings by remember { mutableStateOf(false) }
-    var showTempo by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     val colors = MaterialTheme.colorScheme
 
     Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
         BoxWithConstraints(Modifier.safeDrawingPadding().fillMaxSize()) {
-            val topSpace = (maxHeight * .12f).coerceIn(32.dp, 84.dp)
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Row(Modifier.fillMaxWidth().widthIn(max = 480.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Metronome", fontFamily = Sans, fontSize = 16.sp)
-                    Text("cadence", fontFamily = Caslon, fontSize = 23.sp, color = colors.onSurfaceVariant)
-                }
-                Spacer(Modifier.height(topSpace))
-                TempoMarking(view, onTempo)
-                Row(
-                    Modifier.widthIn(max = 400.dp).fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    StepButton("−", "Decrease tempo", view.bpm > 20u) { onAdjust(-1) }
-                    Text(
-                        view.bpm.toString(),
-                        modifier = Modifier.weight(1f).testTag("tempo")
-                            .clickable(
-                                role = Role.Button,
-                                onClickLabel = if (view.playing) "Stop metronome" else "Start metronome",
-                                onClick = onToggle,
-                            )
-                            .semantics {
-                                contentDescription = "${view.bpm} beats per minute"
-                                stateDescription = if (view.playing) "Playing" else "Stopped"
-                                customActions = listOf(CustomAccessibilityAction("Enter tempo") {
-                                    showTempo = true
-                                    true
-                                })
-                            },
-                        fontFamily = Sans, fontSize = if (view.bpm < 100u) 104.sp else 88.sp,
-                        letterSpacing = (-5).sp, textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
-                    StepButton("+", "Increase tempo", view.bpm < 300u) { onAdjust(1) }
-                }
-                Text("♩  beats per minute", fontFamily = Sans,
-                    color = colors.onSurfaceVariant, fontSize = 12.sp)
-                Spacer(Modifier.height(30.dp))
-                Row(
-                    Modifier.semantics {
-                        contentDescription = if (view.playing) "Beat ${view.beat + 1u} of ${view.beats}"
-                        else "${view.beats} beats per bar"
-                    },
-                    horizontalArrangement = Arrangement.spacedBy(if (view.beats > 6u) 10.dp else 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    repeat(view.beats.toInt()) { index ->
-                        val active = view.playing && view.beat.toInt() == index
-                        val downbeat = index == 0 && view.accent
-                        Box(Modifier.size(if (active || downbeat) 11.dp else 8.dp)
-                            .background(
-                                if (active || (!view.playing && downbeat)) colors.primary
-                                else colors.outline, CircleShape,
-                            ))
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-                OutlinedButton(onClick = onTap, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Tap to set tempo", fontSize = 13.sp)
-                }
-                Text(
-                    "Tap repeatedly in time with the beat",
-                    modifier = Modifier.padding(top = 14.dp),
-                    fontSize = 12.sp, color = colors.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(48.dp))
-                Column(
-                    Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(top = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    HorizontalDivider(color = colors.outlineVariant)
-                    Column(
-                        Modifier.fillMaxWidth().testTag("configuration").clipToBounds()
-                            .clickable(role = Role.Button, onClickLabel = "Edit rhythm") { showSettings = true }
-                            .padding(top = 20.dp, bottom = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+            Layout(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight)
+                    .pointerInput(focus) { detectTapGestures { focus.clearFocus() } }
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                content = {
+                    TempoMarking(view, onTempo)
+                    Row(
+                        Modifier.widthIn(max = 400.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(subdivisionSymbol(view.subdivision),
-                            fontSize = 26.sp, color = colors.primary, fontFamily = FontFamily.Serif)
-                        Text(
-                            "${view.beats} ${if (view.beats == 1u) "beat" else "beats"} · " +
-                                "${subdivisionName(view.subdivision)} · ${if (view.accent) "Accent on 1" else "No accent"}",
-                            modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center,
-                            color = colors.onSurfaceVariant, fontFamily = Sans, fontSize = 12.sp,
-                        )
+                        StepButton("−", "Decrease tempo", view.bpm > 20u) {
+                            focus.clearFocus()
+                            onAdjust(-1)
+                        }
+                        TempoEditor(view.bpm, onTempo, Modifier.weight(1f))
+                        StepButton("+", "Increase tempo", view.bpm < 300u) {
+                            focus.clearFocus()
+                            onAdjust(1)
+                        }
                     }
-                }
-                if (error != null) {
-                    Text(error, Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                        color = colors.error, textAlign = TextAlign.Center)
-                    TextButton(onClick = onDismissError) { Text("Dismiss") }
+                    MetronomeControls(
+                        view = view,
+                        onTap = {
+                            focus.clearFocus()
+                            onTap()
+                        },
+                        onOpenSettings = {
+                            focus.clearFocus()
+                            showSettings = true
+                        },
+                        error = error,
+                        onDismissError = onDismissError,
+                    )
+                },
+            ) { measurables, constraints ->
+                val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+                val (marking, tempo, controls) = measurables.map { it.measure(childConstraints) }
+                // Center against the viewport; let controls below it scroll on short screens.
+                val tempoTop = maxOf(marking.height, (constraints.minHeight - tempo.height) / 2)
+                val controlsTop = tempoTop + tempo.height
+                val width = constraints.maxWidth
+                layout(width, constraints.constrainHeight(controlsTop + controls.height)) {
+                    marking.placeRelative((width - marking.width) / 2, tempoTop - marking.height)
+                    tempo.placeRelative((width - tempo.width) / 2, tempoTop)
+                    controls.placeRelative((width - controls.width) / 2, controlsTop)
                 }
             }
         }
     }
     if (showSettings) {
         ModalBottomSheet(onDismissRequest = { showSettings = false }) {
-            RhythmSettings(view, onConfigure, onEditTempo = {
-                showSettings = false
-                showTempo = true
-            }, onDone = { showSettings = false })
+            RhythmSettings(view, onConfigure, onDone = { showSettings = false })
         }
     }
-    if (showTempo) {
-        var input by remember { mutableStateOf(view.bpm.toString()) }
-        val tempo = input.toUIntOrNull()?.takeIf { it in 20u..300u }
-        AlertDialog(
-            onDismissRequest = { showTempo = false },
-            title = { Text("Tempo") },
-            text = {
-                OutlinedTextField(input, onValueChange = { input = it.take(3) }, singleLine = true,
-                    label = { Text("Beats per minute (20–300)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = tempo == null)
+}
+
+@Composable
+private fun MetronomeControls(
+    view: ViewModel,
+    onTap: () -> Unit,
+    onOpenSettings: () -> Unit,
+    error: String?,
+    onDismissError: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("♩  beats per minute", fontFamily = Sans,
+            color = colors.onSurfaceVariant, fontSize = 12.sp)
+        Spacer(Modifier.height(24.dp))
+        Row(
+            Modifier.semantics {
+                contentDescription = if (view.playing) "Beat ${view.beat + 1u} of ${view.beats}"
+                else "${view.beats} beats per bar"
             },
-            confirmButton = {
-                TextButton(enabled = tempo != null, onClick = {
-                    tempo?.let(onTempo)
-                    showTempo = false
-                }) { Text("Set tempo") }
-            },
-            dismissButton = { TextButton(onClick = { showTempo = false }) { Text("Cancel") } },
+            horizontalArrangement = Arrangement.spacedBy(if (view.beats > 6u) 8.dp else 17.dp),
+        ) {
+            repeat(view.beats.toInt()) { index ->
+                val active = view.playing && view.beat.toInt() == index
+                val downbeat = index == 0 && view.accent
+                Box(Modifier.size(11.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(if (active || downbeat) 11.dp else 8.dp)
+                        .background(
+                            if (active || (!view.playing && downbeat)) colors.primary
+                            else colors.outline, CircleShape,
+                        ))
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        OutlinedButton(onClick = onTap, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Tap to set tempo", fontSize = 13.sp)
+        }
+        Text(
+            "Tap repeatedly in time with the beat",
+            modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center,
+            fontSize = 12.sp, color = colors.onSurfaceVariant,
         )
+        Text(
+            "Raise media volume to play; set it to zero to stop",
+            modifier = Modifier.padding(top = 12.dp), textAlign = TextAlign.Center,
+            fontSize = 12.sp, color = colors.onSurfaceVariant,
+        )
+        Column(
+            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(top = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            HorizontalDivider(color = colors.outlineVariant)
+            Column(
+                Modifier.fillMaxWidth().testTag("configuration").clipToBounds()
+                    .clickable(role = Role.Button, onClickLabel = "Edit rhythm", onClick = onOpenSettings)
+                    .padding(top = 12.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(subdivisionSymbol(view.subdivision),
+                    fontSize = 26.sp, color = colors.primary, fontFamily = FontFamily.Serif)
+                Text(
+                    "${view.beats} ${if (view.beats == 1u) "beat" else "beats"} · " +
+                        "${subdivisionName(view.subdivision)} · ${if (view.accent) "Accent on 1" else "No accent"}",
+                    modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center,
+                    color = colors.onSurfaceVariant, fontFamily = Sans, fontSize = 12.sp,
+                )
+            }
+        }
+        if (error != null) {
+            Text(error, Modifier.padding(top = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                color = colors.error, textAlign = TextAlign.Center)
+            TextButton(onClick = onDismissError) { Text("Dismiss") }
+        }
     }
 }
 
 @Composable
 private fun TempoMarking(view: ViewModel, onTempo: (UInt) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     Box {
-        TextButton(onClick = { expanded = true }) {
+        TextButton(onClick = {
+            focus.clearFocus()
+            expanded = true
+        }) {
             Text(view.marking, fontFamily = Caslon, fontStyle = FontStyle.Italic, fontSize = 30.sp)
             Text("▾", Modifier.padding(start = 6.dp))
         }
@@ -239,7 +243,6 @@ private fun StepButton(symbol: String, label: String, enabled: Boolean, onClick:
 private fun RhythmSettings(
     view: ViewModel,
     onConfigure: (UInt, UInt, Boolean) -> Unit,
-    onEditTempo: () -> Unit,
     onDone: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -278,7 +281,6 @@ private fun RhythmSettings(
             Switch(view.accent, onCheckedChange = { onConfigure(view.beats, view.subdivision, it) },
                 modifier = Modifier.semantics { contentDescription = "Accent first beat" })
         }
-        TextButton(onClick = onEditTempo) { Text("Enter tempo…") }
         FilledTonalButton(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
             Text("Done")
         }

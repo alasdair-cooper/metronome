@@ -75,9 +75,14 @@ class MetronomeCore(application: Application) : androidx.lifecycle.AndroidViewMo
         }
     }
 
-    fun toggle() {
-        audioError = null
-        update(Event.TogglePlayback)
+    fun setMediaAudible(audible: Boolean) {
+        if (view.playing == audible) return
+        if (audible) {
+            audioError = null
+            update(Event.Start)
+        } else {
+            stop()
+        }
     }
 
     fun tap() = update(Event.Tap(SystemClock.elapsedRealtime().toULong()))
