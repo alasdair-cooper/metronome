@@ -31,17 +31,10 @@ that directory over HTTP(S) with `.wasm` files served as `application/wasm`.
 
 ### VPS deployment
 
-The [deploy workflow](.github/workflows/deploy.yml) publishes the browser image to
-GHCR on pushes to `main`. To enable the VPS job, set the `VPS_SSH_KEY` repository
-secret and the `VPS_SSH_DESTINATION` and `VPS_SSH_KNOWN_HOSTS` repository
-variables. Use the server's trusted OpenSSH `known_hosts` entry for
-`VPS_SSH_KNOWN_HOSTS`; without it the workflow only publishes the image.
-
-The workflow updates the Podman Compose stack in `~/alasdair-cooper/metronome`.
-It serves HTTP on VPS port `10003`. The
-[VPS reverse proxy](https://github.com/alasdair-cooper/vps-reverse-proxy) forwards
-`/metronome/` to that port and strips the prefix. Use the trailing slash so Vite's
-relative asset URLs resolve under `/metronome/`.
+The [image workflow](.github/workflows/image.yml) publishes the browser image to
+`ghcr.io/alasdair-cooper/metronome` on pushes to `main`. Production Compose and
+the VPS deployment workflow live in
+[`personal-infra`](https://github.com/alasdair-cooper/personal-infra).
 
 ## Android use
 
