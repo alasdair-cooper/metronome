@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Metronome · Launcher studies</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; background: #f5f6ef; color: #303a2d; }
+    * { box-sizing: border-box; }
+    body { max-width: 1200px; margin: auto; padding: 48px 24px; }
+    header { max-width: 700px; margin-bottom: 36px; }
+    .eyebrow { text-transform: uppercase; letter-spacing: .2em; font-size: 11px; font-weight: 650; color: #616d5a; }
+    h1 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(36px, 6vw, 60px); margin: 12px 0; }
+    p { line-height: 1.65; }
+    .intro { color: #616d5a; }
+    .controls { display: flex; flex-wrap: wrap; gap: 20px; margin: 28px 0; }
+    label { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+    select { font: inherit; color: inherit; background: transparent; border: 1px solid #a7b39f; border-radius: 8px; padding: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+    article { border: 1px solid #c5cdbb; border-radius: 20px; overflow: hidden; }
+    .stage { min-height: 260px; display: grid; place-items: center; background: #eceedf; }
+    .icon { width: 168px; height: 168px; background: #e4e9dc; color: #52644a; border-radius: 24%; }
+    .circle .icon { border-radius: 50%; }
+    .square .icon { border-radius: 0; }
+    .dark .icon { background: #333e2e; color: #bbcfa8; }
+    .dark .stage { background: #20251f; }
+    .details { padding: 24px; }
+    h2 { font-family: Georgia, serif; font-size: 27px; font-weight: 400; margin: 8px 0; }
+    .details p { min-height: 80px; font-size: 14px; color: #616d5a; }
+    .sizes { display: flex; align-items: end; gap: 20px; margin: 24px 0; }
+    .sample { display: grid; justify-items: center; gap: 10px; font-size: 11px; color: #616d5a; }
+    a { color: #52644a; text-underline-offset: 4px; font-size: 13px; }
+    footer { margin-top: 32px; max-width: 760px; font-size: 13px; color: #616d5a; }
+    svg { display: block; }
+    @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } .details p { min-height: 0; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">Metronome / Identity studies / 01</div>
+    <h1>A little more character.<br>The same quiet rhythm.</h1>
+    <p class="intro">Three launcher directions for the Study palette. Compare the silhouette first, then check whether it still reads at home-screen size.</p>
+  </header>
+  <div class="controls">
+    <label>Launcher mask <select id="mask"><option value="">Rounded square</option><option value="circle">Circle</option><option value="square">Unmasked artwork</option></select></label>
+    <label>Icon palette <select id="palette"><option value="">Sage</option><option value="dark">Night sage</option></select></label>
+  </div>
+  <main class="grid" id="gallery"></main>
+  <footer>
+    <p><strong>Recommended: Pendulum.</strong> The clearest connection to a classical practice tool, without relying on text. Pulse is the simplest at small sizes but can read as an equaliser; Monogram is more distinctive but needs more interpretation.</p>
+    <p>Concepts only; production launcher resources are unchanged. SVGs use a 108-unit adaptive-icon canvas with the main marks inside the central safe region. Mask previews are static approximations, not an Android launcher test. Downloads are the original sage artwork; the night palette is a comparison treatment.</p>
+  </footer>
+  <script type="module">
+    const concepts = [
+      { name: "Pendulum", file: "pendulum", description: "A familiar tapered body and an off-centre swinging weight. Traditional, deliberate, and immediately musical.", mark: '<g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M37 76 47 30h14l10 46Z"/><path d="m54 66 13-25"/><path d="M45 68h18"/></g><path d="m61 44 5-10 8 4-5 10Z" fill="currentColor"/>' },
+      { name: "Pulse", file: "pulse", description: "One accented beat, followed by two quieter beats. A bold, abstract mark with the strongest small-size silhouette.", mark: '<g fill="currentColor"><rect x="29" y="34" width="10" height="40" rx="5"/><rect x="49" y="44" width="10" height="30" rx="5" opacity=".72"/><rect x="69" y="51" width="10" height="23" rx="5" opacity=".45"/></g>' },
+      { name: "Monogram", file: "monogram", description: "An open M with a pendulum at its centre. A more ownable identity, somewhere between a letter and an instrument.", mark: '<path d="M32 73V35l22 27 22-27v38" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="m54 62 10-24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="65" cy="36" r="5" fill="currentColor"/>' }
+    ];
+    function icon(concept, size) {
+      return `<svg class="icon" style="width:${size}px;height:${size}px" viewBox="0 0 108 108" role="img" aria-label="${concept.name} launcher icon">${concept.mark}</svg>`;
+    }
+    document.querySelector("#gallery").innerHTML = concepts.map((concept, index) => `
+      <article>
+        <div class="stage">${icon(concept, 168)}</div>
+        <div class="details">
+          <div class="eyebrow">Direction 0${index + 1}</div>
+          <h2>${concept.name}</h2>
+          <p>${concept.description}</p>
+          <div class="sizes">${[64, 48, 32].map(size => `<div class="sample">${icon(concept, size)}<span>${size} px</span></div>`).join("")}</div>
+          <a href="${concept.file}.svg" download>Download SVG ↗</a>
+        </div>
+      </article>`).join("");
+    function update() {
+      document.querySelector("#gallery").className = `grid ${document.querySelector("#mask").value} ${document.querySelector("#palette").value}`;
+    }
+    document.querySelectorAll("select").forEach(select => select.addEventListener("change", update));
+  </script>
+</body>
+</html>
