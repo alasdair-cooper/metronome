@@ -3,7 +3,7 @@
 A classical practice metronome built with [Crux](https://redbadger.github.io/crux/),
 Rust, a Kotlin/Jetpack Compose Android app, and a SolidJS 2.0 browser client.
 The interface follows the approved **Study**
-prototype: sage surfaces, a large tempo flanked by −/+, quiet beat indicators,
+prototype: sage surfaces, a large tempo with a compact adjustment rail, quiet beat indicators,
 and a compact rhythm summary in both light and dark mode.
 
 - Application ID: `alasdaircooper.metronome`
@@ -26,6 +26,12 @@ Open [http://localhost:8000](http://localhost:8000) and press **Play**. Playback
 stops when the tab is hidden. Tempo and rhythm are saved in the browser, and
 appearance follows the system.
 
+The web client also has the −10 / − / + / +10 tempo rail and **½ tempo** /
+**2× tempo** shortcuts. Hold a rail button with a pointer, Space, or Enter to
+repeat after 400 ms, accelerating after two seconds. Release, move the pointer
+outside the button, or leave the window to stop. Tempo stays within 20–300 BPM;
+halving rounds half-beats up.
+
 `mise run web-build` builds a self-contained static site in `web/dist/`. Serve
 that directory over HTTP(S) with `.wasm` files served as `application/wasm`.
 
@@ -40,7 +46,11 @@ the VPS deployment workflow live in
 
 - While the app is open, raise media volume above zero to play or set it to
   zero to stop. The device's volume buttons control media volume in the app.
-- Use −/+ or tap the large number to edit the tempo inline (20–300 BPM).
+- Use the −10 / − / + / +10 rail, or tap the large number to edit the tempo
+  inline (20–300 BPM). Hold a rail button to repeat after 400 ms, speeding up
+  after two seconds. Release or drag away to stop.
+- **½ tempo** and **2× tempo** halve or double the tempo. Halving rounds
+  half-beats up to a whole BPM; all adjustments clamp to the same tempo limits.
 - Tap the Italian tempo marking to choose a preset BPM.
 - Tap **Tap to set tempo** repeatedly in time with the beat; two taps establish
   a tempo and up to six taps smooth it. A gap over three seconds begins a new

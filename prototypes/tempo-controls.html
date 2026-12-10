@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadence · Tempo control studies</title>
+<style>
+  :root { color-scheme: light; --bg:#f5f6ef; --ink:#303a2d; --muted:#6b7564; --primary:#52644a; --tonal:#e4e9dc; --line:#c5cdbb; --paper:#fffef9 }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px system-ui,sans-serif }
+  header, main, footer { max-width:1220px; margin:auto; padding:32px }
+  header { padding-bottom:12px }
+  .eyebrow { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--primary) }
+  h1 { font:normal clamp(30px,4vw,46px) Georgia,serif; margin:14px 0 }
+  header p { color:var(--muted); max-width:660px; line-height:1.7 }
+  .studies { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px }
+  h2 { font-size:17px; font-weight:550; margin:0 0 10px }
+  .description { color:var(--muted); font-size:13px; line-height:1.6; min-height:64px }
+  .phone { background:var(--paper); border:1px solid var(--line); border-radius:32px; padding:26px 20px; min-height:545px; box-shadow:0 16px 36px #303a2d08 }
+  .brand { display:flex; align-items:center; justify-content:space-between; font-size:13px }
+  .brand em { font:22px Georgia,serif; color:var(--muted) }
+  .marking { text-align:center; font:italic 28px Georgia,serif; color:var(--primary); margin:44px 0 12px }
+  .tempo-row { display:flex; align-items:center; justify-content:space-between; gap:8px }
+  button { color:inherit; font:inherit; cursor:pointer; border:0; touch-action:manipulation; -webkit-user-select:none; user-select:none }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--primary); outline-offset:4px }
+  button:disabled { opacity:.3; cursor:default }
+  button:active:not(:disabled) { transform:scale(.96) }
+  .step { border-radius:50%; width:48px; height:48px; flex-shrink:0; font-size:26px; background:var(--tonal); touch-action:none }
+  .bpm { font-size:76px; letter-spacing:-5px; font-weight:400; line-height:1.2; font-variant-numeric:tabular-nums }
+  .unit, .hint { text-align:center; color:var(--muted); font-size:11px }
+  .unit { margin-top:5px }
+  .hint { min-height:30px; margin:16px 0 0; line-height:1.6 }
+  .tools { display:flex; justify-content:center; align-items:center; gap:10px; margin-top:20px; min-height:48px }
+  .pill { min-height:44px; padding:10px 16px; border:1px solid var(--line); border-radius:24px; background:transparent; font-size:13px }
+  .pill.small { padding:8px 12px }
+  .pill.selected { background:var(--primary); color:var(--bg); border-color:var(--primary) }
+  .beats { display:flex; justify-content:center; gap:18px; margin:30px 0 20px }
+  .beats i { width:8px; height:8px; background:var(--line); border-radius:50% }
+  .beats i:first-child { background:var(--primary) }
+  .rhythm { border-top:1px solid var(--tonal); text-align:center; margin-top:26px; padding-top:18px; color:var(--muted); font-size:11px }
+  .rhythm span { display:block; font:26px Georgia,serif; color:var(--primary); margin-bottom:8px }
+  .rail { display:flex; background:var(--tonal); border-radius:28px; padding:4px; gap:4px; width:100% }
+  .rail button { flex:1; background:transparent; min-height:48px; border-radius:24px; touch-action:none }
+  .rail button:nth-child(2), .rail button:nth-child(3) { background:var(--paper); font-size:24px }
+  .slider { width:100%; accent-color:var(--primary); margin:20px 0 0; height:24px }
+  .range-labels { display:flex; justify-content:space-between; color:var(--muted); font-size:10px }
+  .note { font-size:12px; line-height:1.7; color:var(--muted); margin:18px 4px 0 }
+  footer { padding-top:0; font-size:12px; color:var(--muted); line-height:1.8 }
+  .status { min-height:18px; text-align:center; font-size:11px; color:var(--primary); margin-top:12px }
+  @media(max-width:1000px) { .studies { grid-template-columns:1fr } .study { max-width:390px; width:100%; margin:auto } .description { min-height:0 } header,main,footer { padding:24px } }
+  @media(prefers-color-scheme:dark) { :root { color-scheme:dark; --bg:#20251f; --ink:#e0e6d8; --muted:#a7b39f; --primary:#bbcfa8; --tonal:#333e2e; --line:#55634c; --paper:#262d24 } }
+</style>
+<header>
+  <div class="eyebrow">Cadence / Interaction studies</div>
+  <h1>A little more control. Still quiet.</h1>
+  <p>Three working directions for changing tempo without leaving your practice.
+    Try a tap, hold a button, or make a bigger jump. Each study has its own tempo.</p>
+</header>
+<main class="studies"></main>
+<footer>
+  Prototype only · No sound or saved preferences. The production app’s tempo starts/stops playback;
+  these studies keep that space read-only to focus on adjustment.<br>
+  Hold begins after 400 ms, then repeats every 90 ms (45 ms after two seconds).
+  All changes stay within 20–300 BPM. Keyboard: focus a button and hold Space, or use the slider’s arrow keys.
+</footer>
+<script>
+const studies = [
+  { title:"01 / Familiar, with a faster lane", description:"Keep the existing − / +. Add quiet ten-beat jumps and a return point for practice.", note:"Recommended · Least change to the current screen. “Remember” stores a session tempo; “Return” makes it easy to undo a practice detour.", type:"familiar" },
+  { title:"02 / One compact control rail", description:"Group fine and coarse adjustments in one place. More room for the tempo, fewer scattered controls.", note:"Trade-off · The rail makes ±10 obvious but moves the familiar side buttons. Half / double helps switch between pulse interpretations.", type:"rail" },
+  { title:"03 / Find it, then refine it", description:"Slide to a rough tempo, then use repeatable buttons to fine-tune. Presets get you into a useful range.", note:"Trade-off · Fastest for large changes, with more visual weight. Slider and presets are alternatives to repeated ten-beat jumps.", type:"slider" }
+];
+const main = document.querySelector("main");
+studies.forEach(study => {
+  const section = document.createElement("section");
+  section.className = "study";
+  section.innerHTML = `
+    <h2>${study.title}</h2><p class="description">${study.description}</p>
+    <div class="phone" aria-label="${study.title}">
+      <div class="brand">Metronome <em>cadence</em></div>
+      <div class="marking">Allegro</div>
+      <div class="tempo-row">
+        ${study.type !== "rail" ? '<button class="step" data-step="-1" aria-label="Decrease tempo">−</button>' : ""}
+        <output class="bpm" style="margin:auto" aria-label="Tempo in beats per minute">120</output>
+        ${study.type !== "rail" ? '<button class="step" data-step="1" aria-label="Increase tempo">+</button>' : ""}
+      </div>
+      <div class="unit">♩ &nbsp; beats per minute</div>
+      ${study.type === "rail" ? `<div class="tools rail">
+        <button data-step="-10" aria-label="Decrease tempo by 10">−10</button>
+        <button data-step="-1" aria-label="Decrease tempo">−</button>
+        <button data-step="1" aria-label="Increase tempo">+</button>
+        <button data-step="10" aria-label="Increase tempo by 10">+10</button></div>` :
+        `<div class="tools"><button class="pill" data-step="-10" aria-label="Decrease tempo by 10">−10</button>
+        <button class="pill" data-step="10" aria-label="Increase tempo by 10">+10</button></div>`}
+      ${study.type === "slider" ? `<input class="slider" type="range" min="20" max="300" value="120" aria-label="Tempo">
+        <div class="range-labels"><span>20</span><span>300</span></div>
+        <div class="tools">${[60,90,120,160].map(n => `<button class="pill small" data-preset="${n}">${n}</button>`).join("")}</div>` :
+        study.type === "rail" ? `<div class="tools"><button class="pill" data-factor=".5">½ tempo</button><button class="pill" data-factor="2">2× tempo</button></div>` :
+        `<div class="tools"><button class="pill" data-remember>Remember 120</button><button class="pill" data-return>Return to 120</button></div>`}
+      <p class="hint">Tap for precision · Hold to move faster</p>
+      <div class="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="rhythm"><span>♩</span>4 beats · Quarter notes · Accent on 1</div>
+      <div class="status" role="status"></div>
+    </div><p class="note">${study.note}</p>`;
+  main.append(section);
+  let bpm = 120, remembered = 120;
+  const output = section.querySelector("output");
+  const status = section.querySelector(".status");
+  function set(value) {
+    bpm = Math.max(20, Math.min(300, Math.round(value)));
+    output.value = bpm;
+    section.querySelector(".marking").textContent =
+      bpm < 40 ? "Grave" : bpm < 60 ? "Largo" : bpm < 76 ? "Adagio" :
+      bpm < 108 ? "Andante" : bpm < 120 ? "Moderato" : bpm < 168 ? "Allegro" : bpm < 200 ? "Presto" : "Prestissimo";
+    section.querySelectorAll("[data-step]").forEach(button => {
+      button.disabled = Number(button.dataset.step) < 0 ? bpm === 20 : bpm === 300;
+    });
+    section.querySelectorAll("[data-preset]").forEach(button => {
+      const selected = Number(button.dataset.preset) === bpm;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", selected);
+    });
+    const slider = section.querySelector("input");
+    if (slider) slider.value = bpm;
+    status.textContent = bpm === 20 ? "Minimum tempo" : bpm === 300 ? "Maximum tempo" : "";
+  }
+  section.querySelectorAll("[data-step]").forEach(button => {
+    let timer, active = false, started = 0;
+    const stop = () => { clearTimeout(timer); active = false; };
+    const step = () => set(bpm + Number(button.dataset.step));
+    function repeat() {
+      if (!active || button.disabled) return stop();
+      step();
+      timer = setTimeout(repeat, performance.now() - started > 2000 ? 45 : 90);
+    }
+    function start() {
+      if (active || button.disabled) return;
+      active = true;
+      started = performance.now();
+      step();
+      timer = setTimeout(repeat, 400);
+    }
+    button.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      button.setPointerCapture(event.pointerId);
+      start();
+    });
+    ["pointerup", "pointercancel", "lostpointercapture", "blur"].forEach(name => button.addEventListener(name, stop));
+    button.addEventListener("keydown", event => {
+      if (event.key === " " || event.key === "Enter") { event.preventDefault(); if (!event.repeat) start(); }
+    });
+    button.addEventListener("keyup", event => {
+      if (event.key === " " || event.key === "Enter") { event.preventDefault(); stop(); }
+    });
+    // Assistive-technology activation has no preceding pointer or key event.
+    button.addEventListener("click", event => { if (event.detail === 0 && !active) step(); });
+    window.addEventListener("blur", stop);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
+  });
+  section.querySelector("input")?.addEventListener("input", event => set(Number(event.target.value)));
+  section.querySelectorAll("[data-preset]").forEach(button => button.onclick = () => set(Number(button.dataset.preset)));
+  section.querySelectorAll("[data-factor]").forEach(button => button.onclick = () => set(bpm * Number(button.dataset.factor)));
+  const remember = section.querySelector("[data-remember]");
+  const restore = section.querySelector("[data-return]");
+  if (remember) {
+    remember.onclick = () => {
+      remembered = bpm;
+      remember.textContent = `Remember ${bpm}`;
+      restore.textContent = `Return to ${bpm}`;
+      status.textContent = `${bpm} BPM remembered for this session`;
+    };
+    restore.onclick = () => set(remembered);
+  }
+  set(120);
+});
+</script>
+</html>

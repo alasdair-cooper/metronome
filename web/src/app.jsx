@@ -27,6 +27,80 @@ function readSettings(defaults) {
   return defaults;
 }
 
+function TempoStep(props) {
+  let timer;
+  let holding = false;
+  let started;
+  let pointerId;
+  const stop = () => {
+    clearTimeout(timer);
+    holding = false;
+    pointerId = undefined;
+  };
+  const repeat = () => {
+    if (!holding || props.disabled) return stop();
+    props.onStep();
+    timer = setTimeout(repeat, performance.now() - started >= 2_000 ? 45 : 90);
+  };
+  const start = () => {
+    if (holding || props.disabled) return;
+    holding = true;
+    started = performance.now();
+    props.onStep();
+    timer = setTimeout(repeat, 400);
+  };
+  onSettled(() => {
+    const onVisibilityChange = () => { if (document.hidden) stop(); };
+    window.addEventListener("blur", stop);
+    window.addEventListener("pagehide", stop);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      stop();
+      window.removeEventListener("blur", stop);
+      window.removeEventListener("pagehide", stop);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  });
+  return (
+    <button type="button" class={{ step: true, fine: Math.abs(props.delta) === 1 }}
+            aria-label={props.label} disabled={props.disabled}
+            onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0 || holding) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              start();
+              pointerId = event.pointerId;
+            }}
+            onPointerMove={event => {
+              if (event.pointerId !== pointerId) return;
+              const bounds = event.currentTarget.getBoundingClientRect();
+              if (event.clientX < bounds.left || event.clientX > bounds.right ||
+                  event.clientY < bounds.top || event.clientY > bounds.bottom) stop();
+            }}
+            onPointerUp={event => { if (event.pointerId === pointerId) stop(); }}
+            onPointerCancel={stop} onLostPointerCapture={stop} onBlur={stop}
+            onKeyDown={event => {
+              if (event.key === " " || event.key === "Enter") {
+                event.preventDefault();
+                if (!event.repeat) start();
+              }
+            }}
+            onKeyUp={event => {
+              if (event.key === " " || event.key === "Enter") {
+                event.preventDefault();
+                stop();
+              }
+            }}
+            onClick={event => {
+              // Pointer and keyboard presses are handled above; retain native
+              // click activation for assistive technology without a double step.
+              if (event.detail === 0 && !props.disabled) props.onStep();
+            }}
+            onContextMenu={event => event.preventDefault()}>
+      {props.delta === -1 ? "−" : props.delta === 1 ? "+" : props.delta < 0 ? "−10" : "+10"}
+    </button>
+  );
+}
+
 function Metronome({ core }) {
   let currentView = JSON.parse(core.view());
   const presets = currentView.tempo_presets;
@@ -106,6 +180,11 @@ function Metronome({ core }) {
     dispatch({ AdjustTempo: { delta } });
   }
 
+  function scaleTempo(factor) {
+    tempoInput.blur();
+    setTempo(Math.round(currentView.bpm * factor));
+  }
+
   function commitTempo(event) {
     const bpm = event.currentTarget.valueAsNumber;
     if (Number.isInteger(bpm) && bpm !== currentView.bpm) setTempo(bpm);
@@ -143,8 +222,6 @@ function Metronome({ core }) {
           </select>
         </div>
         <div class="tempo">
-          <button type="button" class="step" aria-label="Decrease tempo"
-                  disabled={view().bpm <= MIN_BPM} onClick={() => adjustTempo(-1)}>−</button>
           <input id="tempo" ref={tempoInput} type="number" inputmode="numeric"
                  min={MIN_BPM} max={MAX_BPM} value={view().bpm} aria-label="Tempo in beats per minute"
                  onFocus={event => event.currentTarget.select()} onBlur={commitTempo}
@@ -152,10 +229,23 @@ function Metronome({ core }) {
                    if (event.key === "Escape") event.currentTarget.value = currentView.bpm;
                    if (event.key === "Escape" || event.key === "Enter") event.currentTarget.blur();
                  }} />
-          <button type="button" class="step" aria-label="Increase tempo"
-                  disabled={view().bpm >= MAX_BPM} onClick={() => adjustTempo(1)}>+</button>
         </div>
         <p class="caption"><span aria-hidden="true">♩ &nbsp;</span>beats per minute</p>
+        <div class="tempo-rail" role="group" aria-label="Adjust tempo" aria-describedby="hold-hint">
+          {[-10, -1, 1, 10].map(delta =>
+            <TempoStep delta={delta}
+                       label={`${delta < 0 ? "Decrease" : "Increase"} tempo${Math.abs(delta) === 10 ? " by 10" : ""}`}
+                       disabled={delta < 0 ? view().bpm <= MIN_BPM : view().bpm >= MAX_BPM}
+                       onStep={() => adjustTempo(delta)} />
+          )}
+        </div>
+        <div class="tempo-scales">
+          <button type="button" aria-label="Half tempo" disabled={view().bpm <= MIN_BPM}
+                  onClick={() => scaleTempo(.5)}>½ tempo</button>
+          <button type="button" aria-label="Double tempo" disabled={view().bpm >= MAX_BPM}
+                  onClick={() => scaleTempo(2)}>2× tempo</button>
+        </div>
+        <p id="hold-hint" class="caption">Tap for precision · Hold to move faster</p>
         <div role="img" class={{ "beat-dots": true, playing: view().playing }}
              aria-label={view().playing ? `Beat ${view().beat + 1} of ${view().beats}` : `${beatCount()} per bar`}>
           <For each={beatNumbers()}>{beat =>
