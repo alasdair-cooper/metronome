@@ -1,0 +1,29 @@
+name: Propose a release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-please
+
+jobs:
+  propose:
+    if: github.ref == 'refs/heads/main' && vars.RELEASE_APP_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      # A GitHub App token lets updates to the release PR trigger required checks.
+      - uses: actions/create-github-app-token@v2
+        id: token
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ steps.token.outputs.token }}
