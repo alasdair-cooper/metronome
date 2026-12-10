@@ -13,12 +13,14 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -45,6 +47,8 @@ class MetronomeTest {
 
     @Test
     fun showsStudyAndAdjustsTempoThroughRust() {
+        compose.onNodeWithText("Metronome").assertDoesNotExist()
+        compose.onNodeWithText("cadence").assertDoesNotExist()
         compose.onNodeWithText("Adagio").assertIsDisplayed()
         compose.onNodeWithContentDescription("Increase tempo").performClick()
         compose.onNodeWithText("73").assertIsDisplayed()
@@ -58,6 +62,62 @@ class MetronomeTest {
         compose.onNodeWithText("Moderato · 112 BPM").performClick()
         compose.onNodeWithText("Moderato").assertIsDisplayed()
         compose.onNodeWithText("112").assertIsDisplayed()
+    }
+
+    @Test
+    fun coarseAndScaledTempoChangesClampThroughRust() {
+        compose.onNodeWithContentDescription("Increase tempo by 10").performClick()
+        compose.onNodeWithText("82").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Decrease tempo by 10").performClick()
+        compose.onNodeWithContentDescription("Half tempo").performClick()
+        compose.onNodeWithText("36").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Double tempo").performClick()
+        compose.onNodeWithText("72").assertIsDisplayed()
+        compose.runOnIdle {
+            ViewModelProvider(compose.activity)[MetronomeCore::class.java].update(Event.SetTempo(295u))
+        }
+        compose.onNodeWithContentDescription("Increase tempo by 10").performClick()
+        compose.onNodeWithText("300").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Increase tempo").assertIsNotEnabled()
+        compose.runOnIdle {
+            ViewModelProvider(compose.activity)[MetronomeCore::class.java].update(Event.SetTempo(21u))
+        }
+        compose.onNodeWithContentDescription("Half tempo").performClick()
+        compose.onNodeWithText("20").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Decrease tempo by 10").assertIsNotEnabled()
+    }
+
+    @Test
+    fun holdingRepeatsAndReleaseStopsWithoutAnExtraStep() {
+        compose.mainClock.autoAdvance = false
+        val increase = compose.onNodeWithContentDescription("Increase tempo")
+        increase.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1_000)
+        val held = ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.bpm
+        assertTrue(held > 73u)
+        increase.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(500)
+        compose.runOnIdle {
+            assertEquals(held, ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.bpm)
+        }
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun cancellingAHoldStopsRepeating() {
+        compose.mainClock.autoAdvance = false
+        val decrease = compose.onNodeWithContentDescription("Decrease tempo")
+        decrease.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(750)
+        decrease.performTouchInput { cancel() }
+        compose.mainClock.advanceTimeByFrame()
+        val cancelled = ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.bpm
+        assertTrue(cancelled < 71u)
+        compose.mainClock.advanceTimeBy(500)
+        compose.runOnIdle {
+            assertEquals(cancelled, ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.bpm)
+        }
+        compose.mainClock.autoAdvance = true
     }
 
     @Test

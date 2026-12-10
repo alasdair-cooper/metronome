@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -28,6 +30,11 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val Sans = FontFamily(Font(R.font.dm_sans))
 private val Edwin = FontFamily(Font(R.font.edwin_italic, style = FontStyle.Italic))
@@ -87,16 +94,47 @@ fun MetronomeScreen(
                     Modifier.widthIn(max = 400.dp).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    StepButton("−", "Decrease tempo", view.bpm > 20u) {
-                        focus.clearFocus()
-                        onAdjust(-1)
-                    }
                     TempoEditor(view.bpm, onTempo, Modifier.weight(1f))
-                    StepButton("+", "Increase tempo", view.bpm < 300u) {
-                        focus.clearFocus()
-                        onAdjust(1)
+                }
+                Text("bpm", fontFamily = Sans, color = colors.onSurfaceVariant, fontSize = 12.sp)
+                Row(
+                    Modifier.padding(top = 20.dp).widthIn(max = 400.dp).fillMaxWidth()
+                        .background(colors.secondaryContainer, CircleShape).padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf(-10, -1, 1, 10).forEach { delta ->
+                        StepButton(
+                            symbol = when (delta) {
+                                -10 -> "−10"
+                                -1 -> "−"
+                                1 -> "+"
+                                else -> "+10"
+                            },
+                            label = (if (delta < 0) "Decrease tempo" else "Increase tempo") +
+                                if (delta == -10 || delta == 10) " by 10" else "",
+                            enabled = if (delta < 0) view.bpm > 20u else view.bpm < 300u,
+                            modifier = Modifier.weight(1f),
+                            fine = delta == -1 || delta == 1,
+                        ) {
+                            focus.clearFocus()
+                            onAdjust(delta)
+                        }
                     }
                 }
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(enabled = view.bpm > 20u,
+                        onClick = { focus.clearFocus(); onTempo((view.bpm + 1u) / 2u) },
+                        modifier = Modifier.semantics { contentDescription = "Half tempo" }) {
+                        Text("½ tempo")
+                    }
+                    OutlinedButton(enabled = view.bpm < 300u,
+                        onClick = { focus.clearFocus(); onTempo(view.bpm * 2u) },
+                        modifier = Modifier.semantics { contentDescription = "Double tempo" }) {
+                        Text("2× tempo")
+                    }
+                }
+                Text("Tap for precision · Hold to move faster", Modifier.padding(top = 12.dp),
+                    fontSize = 12.sp, color = colors.onSurfaceVariant)
                 MetronomeControls(
                     view = view,
                     onTap = {
@@ -140,8 +178,6 @@ private fun MetronomeControls(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("bpm", fontFamily = Sans,
-            color = colors.onSurfaceVariant, fontSize = 12.sp)
         Spacer(Modifier.height(32.dp))
         Row(
             Modifier.semantics {
@@ -225,11 +261,71 @@ private fun TempoMarking(view: ViewModel, onTempo: (UInt) -> Unit) {
 }
 
 @Composable
-private fun StepButton(symbol: String, label: String, enabled: Boolean, onClick: () -> Unit) {
-    FilledTonalIconButton(
-        onClick = onClick, enabled = enabled,
-        modifier = Modifier.size(48.dp).semantics { contentDescription = label },
-    ) { Text(symbol, fontSize = 25.sp) }
+private fun StepButton(
+    symbol: String,
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    fine: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val currentClick by rememberUpdatedState(onClick)
+    var repeated by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsState()
+    val active = lifecycleState == Lifecycle.State.RESUMED
+    // Use the button's native press lifecycle, preserving keyboard activation,
+    // semantics, ripple feedback, and cancellation when a scroll takes over.
+    LaunchedEffect(interactions, enabled, active) {
+        if (!enabled || !active) {
+            repeated = false
+            return@LaunchedEffect
+        }
+        var repeatJob: Job? = null
+        try {
+            interactions.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> {
+                        repeatJob?.cancel()
+                        repeated = false
+                        repeatJob = launch {
+                            delay(400)
+                            var elapsed = 400L
+                            while (true) {
+                                repeated = true
+                                currentClick()
+                                val interval = if (elapsed >= 2_000) 45L else 90L
+                                delay(interval)
+                                elapsed += interval
+                            }
+                        }
+                    }
+                    is PressInteraction.Release -> repeatJob?.cancel()
+                    is PressInteraction.Cancel -> {
+                        repeatJob?.cancel()
+                        repeated = false
+                    }
+                }
+            }
+        } finally {
+            repeatJob?.cancel()
+        }
+    }
+    FilledTonalButton(
+        onClick = {
+            if (!repeated) currentClick()
+            repeated = false
+        },
+        enabled = enabled && active,
+        interactionSource = interactions,
+        contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (fine) MaterialTheme.colorScheme.background
+                else MaterialTheme.colorScheme.secondaryContainer,
+        ),
+        modifier = modifier.heightIn(min = 48.dp).semantics { contentDescription = label },
+    ) { Text(symbol, fontSize = if (fine) 25.sp else 16.sp) }
 }
 
 @Composable
