@@ -16,8 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -41,21 +41,8 @@ private val Edwin = FontFamily(Font(R.font.edwin_italic, style = FontStyle.Itali
 
 @Composable
 fun StudyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val colors = if (dark) darkColorScheme(
-        background = Color(0xFF20251F), surface = Color(0xFF20251F),
-        onBackground = Color(0xFFE0E6D8), onSurface = Color(0xFFE0E6D8),
-        primary = Color(0xFFBBCFA8), onPrimary = Color(0xFF20251F),
-        secondaryContainer = Color(0xFF333E2E), onSecondaryContainer = Color(0xFFE0E6D8),
-        onSurfaceVariant = Color(0xFFA7B39F), outline = Color(0xFF55634C),
-        outlineVariant = Color(0xFF374131),
-    ) else lightColorScheme(
-        background = Color(0xFFF5F6EF), surface = Color(0xFFF5F6EF),
-        onBackground = Color(0xFF303A2D), onSurface = Color(0xFF303A2D),
-        primary = Color(0xFF52644A), onPrimary = Color(0xFFF5F6EF),
-        secondaryContainer = Color(0xFFE4E9DC), onSecondaryContainer = Color(0xFF303A2D),
-        onSurfaceVariant = Color(0xFF6B7564), outline = Color(0xFFC5CDBB),
-        outlineVariant = Color(0xFFDCE1D3),
-    )
+    val context = LocalContext.current
+    val colors = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     MaterialTheme(colorScheme = colors, typography = Typography(
         bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontFamily = Sans),
         bodyMedium = MaterialTheme.typography.bodyMedium.copy(fontFamily = Sans),

@@ -60,7 +60,8 @@ the VPS deployment workflow live in
   UK English uses crotchets, quavers, and semiquavers.
 - Tempo and rhythm are remembered locally. Playback at launch follows the media
   volume.
-- Appearance follows the system. Fonts are bundled, with their OFL licenses
+- Appearance follows the system's light/dark mode and dynamic theme colours.
+  Fonts are bundled, with their OFL licenses
   in the APK; the app requires no network access.
 
 Playback stops when the app goes into the background, headphones disconnect, or
