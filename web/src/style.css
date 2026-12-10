@@ -10,6 +10,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Edwin";
+  src: url("../../android/app/src/main/res/font/edwin_italic.otf") format("opentype");
+  font-style: italic;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
   --background: #f5f6ef;
@@ -95,7 +102,7 @@ button:disabled { cursor: default; opacity: .45; }
 }
 
 .marking-label {
-  font: italic 2rem "Libre Caslon Display", Georgia, serif;
+  font: italic 2rem "Edwin", Georgia, serif;
 }
 
 /* Keep the native menu, but size the closed control to the current marking. */

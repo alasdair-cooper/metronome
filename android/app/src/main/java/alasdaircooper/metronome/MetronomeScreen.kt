@@ -37,7 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val Sans = FontFamily(Font(R.font.dm_sans))
-private val Caslon = FontFamily(Font(R.font.libre_caslon_display))
+private val Edwin = FontFamily(Font(R.font.edwin_italic, style = FontStyle.Italic))
 
 @Composable
 fun StudyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
@@ -241,7 +241,7 @@ private fun TempoMarking(view: ViewModel, onTempo: (UInt) -> Unit) {
             expanded = true
         }) {
             Text(
-                view.marking, fontFamily = Caslon, fontStyle = FontStyle.Italic,
+                view.marking, fontFamily = Edwin, fontStyle = FontStyle.Italic,
                 fontSize = 36.sp, lineHeight = 42.sp,
             )
             Text("▾", Modifier.padding(start = 6.dp))
