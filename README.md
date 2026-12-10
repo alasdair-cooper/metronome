@@ -91,6 +91,57 @@ Use `mise run` or `mise exec -- …` so Java, Rust, and `ANDROID_HOME` are set
 correctly. On macOS, native Rust builds also require Apple's Command Line Tools.
 The initial setup downloads tools and dependencies and needs internet access.
 
+## Commit conventions
+
+Use [Conventional Commits](https://www.conventionalcommits.org/) for local commit
+subjects and PR titles (for example, `fix: correct tap timing` or
+`feat(audio)!: change playback controls`). In Delta, `/commit` helps prepare a
+message from the staged changes.
+
+When `mise install` installs tools, its post-install hook enables the checked-in
+Git `commit-msg` hook. If your tools are already installed, run
+`mise run git-hooks` directly. Setup skips CI and preserves an existing custom
+hooks path or active Git hook.
+
+GitHub Actions checks PR titles targeting `main` with the same validator.
+In GitHub repository settings, require **Conventional PR title** on `main` and
+use squash merges with **Pull request title** as the default squash commit
+message so the checked title becomes the commit subject.
+
+## Android release proposals
+
+Gradle reads `versionName` and `versionCode` from `android/version.json`.
+Release Please proposes the next SemVer version and changelog based on commits
+on `main`. To enable proposals, install a repository-scoped GitHub App with
+Contents, Pull requests, and Issues write permissions. Set the repository
+variable `RELEASE_APP_ID` and Actions secret `RELEASE_APP_PRIVATE_KEY`.
+
+On the release PR, increment `versionCode` by one after Release Please updates
+`versionName`. Require the **Android release version** check on `main` to enforce
+this before merge. This workflow only proposes versions; it does not create
+GitHub Releases or publish APKs.
+
+### Signed APKs
+
+Create an `android-signing` GitHub Actions environment restricted to `main`.
+Set `ANDROID_KEY_ALIAS` as an environment variable and add
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, and
+`ANDROID_KEY_PASSWORD` as environment secrets. Use a dedicated release key and
+keep a secure backup: Android requires the same key for in-place updates.
+The packaging workflow accepts Android SDK licenses non-interactively in CI;
+review those terms before enabling it.
+
+After the release PR merges, run **Package Android release** on `main`.
+Leave **draft** off to rehearse signing and download the verified APK as an
+Actions artifact. Enable **draft** to attach it to a draft `v<versionName>`
+release targeting the exact workflow commit. If the upload fails, rerun that
+workflow run to retry without creating another draft.
+
+Before publishing the draft in GitHub, confirm its target and APK version,
+copy the corresponding notes from `CHANGELOG.md`, and test installation and
+an in-place update from an older APK signed with the same key. A debug-signed
+installation generally needs to be uninstalled first, which removes its data.
+
 ## Build and run
 
 ```sh

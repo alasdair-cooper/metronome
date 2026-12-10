@@ -7,6 +7,34 @@ android-sdk = "19.0"
 "cargo:wasm-bindgen-cli" = "0.2.130"
 node = "26.14.0"
 
+[hooks]
+postinstall = { task = "git-hooks" }
+
+[tasks.git-hooks]
+description = "Enable the repository's Conventional Commit hook"
+run = '''
+set -eu
+[ -z "${CI:-}" ] || exit 0
+[ -f .githooks/commit-msg ] || exit 0
+git rev-parse --is-inside-work-tree 2>/dev/null | grep -qx true || exit 0
+
+if hooks_path=$(git config --get core.hooksPath); then
+  if [ "$hooks_path" != ".githooks" ]; then
+    printf 'Leaving existing core.hooksPath unchanged: %s\n' "$hooks_path" >&2
+  fi
+  exit 0
+fi
+hooks_dir=$(git rev-parse --git-path hooks)
+for hook in "$hooks_dir"/*; do
+  case "$hook" in *.sample) continue ;; esac
+  if [ -f "$hook" ] && [ -x "$hook" ]; then
+    printf 'Leaving existing Git hook unchanged: %s\n' "$hook" >&2
+    exit 0
+  fi
+done
+git config --local core.hooksPath .githooks
+'''
+
 [tasks.check]
 description = "Check Rust formatting and lints"
 run = [
@@ -59,6 +87,11 @@ run = "boltffi pack android"
 description = "Build a debug APK (Gradle generates bindings automatically)"
 dir = "android"
 run = "gradle --no-daemon :app:assembleDebug"
+
+[tasks.android-release-build]
+description = "Build the unsigned release APK"
+dir = "android"
+run = "gradle --no-daemon :app:assembleRelease"
 
 [tasks.android-check]
 description = "Run Android lint and JVM tests"
