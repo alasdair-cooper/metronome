@@ -110,6 +110,11 @@ description = "Build the unsigned release APK"
 dir = "android"
 run = "gradle --no-daemon :app:assembleRelease"
 
+[tasks.android-bundle-build]
+description = "Build the unsigned release App Bundle for Google Play"
+dir = "android"
+run = "gradle --no-daemon :app:bundleRelease"
+
 [tasks.android-check]
 description = "Run Android lint and JVM tests"
 dir = "android"

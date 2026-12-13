@@ -10,6 +10,10 @@ on:
         description: Publish this version to GitHub Releases
         type: boolean
         default: false
+      publish_play:
+        description: Offer this version to Google Play internal testers (requires Play publishing enabled)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,7 +40,8 @@ jobs:
           set +o pipefail
           yes | mise run android-sdk
       - run: mise run android-release-build
-      - name: Sign and verify APK
+      - run: mise run android-bundle-build
+      - name: Sign and verify APK and App Bundle
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
@@ -48,10 +53,16 @@ jobs:
           trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE"
           mise exec -- sh android/sign-apk.sh metronome.apk
+          mise exec -- sh android/sign-bundle.sh metronome.aab
       - uses: actions/upload-artifact@v6
         with:
           name: metronome-release-apk
           path: metronome.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        with:
+          name: metronome-play-bundle
+          path: metronome.aab
           if-no-files-found: error
 
   publish:
@@ -86,3 +97,31 @@ jobs:
           fi
           gh release upload "$tag" metronome.apk --clobber
           gh release edit "$tag" --draft=false
+
+  play-internal:
+    if: vars.PLAY_INTERNAL_ENABLED == 'true' && (github.event_name == 'push' || inputs.publish_play)
+    needs: package
+    runs-on: ubuntu-latest
+    environment: google-play-internal
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: metronome-play-bundle
+      - uses: google-github-actions/auth@v3
+        id: google
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Publish to internal testing
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: sh android/publish-play-internal.sh metronome.aab

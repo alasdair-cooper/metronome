@@ -151,6 +151,83 @@ download an Actions artifact for testing without creating a release. A
 debug-signed installation generally needs to be uninstalled before installing
 a release-signed APK, which removes its data.
 
+### Google Play internal testing
+
+**Package Android release** also produces `metronome.aab` in the
+`metronome-play-bundle` Actions artifact. The same `android-signing` credentials
+sign the APK and the bundle; for Play, that key must be registered as the app's
+**upload key**. With Google managing a different **app signing key**, Play builds
+and GitHub APKs cannot update one another in place. Use the Play install for
+testing updates through Play.
+
+If `android-signing` already works, reuse it rather than generating a new key.
+For a fresh setup, create the key outside the checkout and back it up securely:
+
+```sh
+mise exec -- keytool -genkeypair -keystore "$HOME/metronome-upload.p12" \
+  -storetype PKCS12 -alias metronome-upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Set `ANDROID_KEY_ALIAS` to `metronome-upload`, set both password secrets to
+the PKCS12 password, and, after creating the environment in GitHub, upload the
+encoded keystore without printing it (from the repository, using `gh`):
+
+```sh
+base64 < "$HOME/metronome-upload.p12" |
+  gh secret set ANDROID_KEYSTORE_BASE64 --repo alasdair-cooper/metronome --env android-signing
+```
+
+1. **Bootstrap the track.** Once the workflow is on `main` and `android-signing`
+   is configured, run **Package Android release** on `main` with both publish
+   options off. Download and unzip `metronome-play-bundle`. In Play Console,
+   open **Testing → Internal testing**, add testers, and create the first
+   release for `alasdaircooper.metronome` by uploading `metronome.aab`. Follow
+   the Play App Signing prompts and roll out the release. Share the opt-in link
+   with your testers and verify installation through Play.
+2. **Create the CI identity in Google Cloud.** Enable the **Google Play Android
+   Developer API** (`androidpublisher.googleapis.com`), **IAM**, **IAM Service
+   Account Credentials**, and **Security Token Service** APIs. Create a dedicated
+   service account without a JSON key. Set up
+   [Workload Identity Federation for GitHub Actions](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines):
+   use issuer `https://token.actions.githubusercontent.com`, map
+   `google.subject=assertion.sub` and `attribute.repository=assertion.repository`,
+   and set the provider condition (for this repository) to:
+
+   ```text
+   assertion.repository == 'alasdair-cooper/metronome' &&
+   assertion.ref == 'refs/heads/main' &&
+   assertion.sub == 'repo:alasdair-cooper/metronome:environment:google-play-internal'
+   ```
+
+   Grant **Workload Identity User** (`roles/iam.workloadIdentityUser`) on the
+   service account to
+   `principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/attribute.repository/alasdair-cooper/metronome`.
+   Use a dedicated pool for this trust configuration, and use the numeric Google
+   Cloud project number, not the project ID.
+3. **Grant access to Play.** In Play Console → **Users and permissions**, invite
+   the service account email. Under **App permissions**, select Metronome and
+   grant **View app information (read-only)** and **Release apps to testing
+   tracks**. Do not grant production release access.
+4. **Enable the workflow.** Create a `google-play-internal` GitHub Actions
+   environment restricted to `main`. Set environment variables
+   `PLAY_WORKLOAD_IDENTITY_PROVIDER` to
+   `projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/providers/PROVIDER_ID`
+   and `PLAY_SERVICE_ACCOUNT` to the service account email. Then set the
+   **repository** Actions variable `PLAY_INTERNAL_ENABLED` to `true`.
+5. **Verify the next release.** Merge the next version proposal so
+   `android/version.json` has a new `versionCode`. The packaging workflow
+   independently publishes the GitHub APK and sends the AAB to Play internal
+   testing. You can also manually dispatch with `publish_play` checked for a
+   new version already on `main`; the bootstrap version is already on the
+   track and is not an end-to-end test of uploading a new bundle. Check the
+   workflow and confirm the new version in Play Console and on a tester device.
+
+Production is deliberately manual. Complete the store listing, app content and
+data safety declarations, and supply the public HTTPS privacy policy URL. If
+Play Console requires a closed test before granting production access, internal
+testing does not count. When eligible, select the tested bundle from the
+library for your closed or production release and submit it in Play Console.
+
 ## Build and run
 
 ```sh
