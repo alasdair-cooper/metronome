@@ -8,7 +8,7 @@ COPY --from=mise /usr/local/bin/mise /usr/local/bin/mise
 WORKDIR /src
 
 COPY mise.toml ./
-RUN mise trust && mise install rust cargo:wasm-bindgen-cli node
+RUN mise trust && mise install rust cargo:wasm-bindgen-cli node npm:vite-plus npm:typescript
 
 COPY Cargo.toml Cargo.lock ./
 COPY shared/ shared/

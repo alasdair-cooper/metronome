@@ -6,6 +6,8 @@ android-sdk = "19.0"
 "cargo:boltffi_cli" = "0.29.3"
 "cargo:wasm-bindgen-cli" = "0.2.130"
 node = "26.14.0"
+"npm:vite-plus" = "1.10.0"
+"npm:typescript" = "5.9.3"
 
 [hooks]
 postinstall = { task = "git-hooks" }
@@ -50,16 +52,34 @@ run = "cargo test --workspace --all-features --locked"
 description = "Generate browser WebAssembly bindings"
 run = [
   "cargo build --locked -p metronome_core --lib --release --target wasm32-unknown-unknown",
-  "wasm-bindgen --target web --out-dir web/generated --no-typescript target/wasm32-unknown-unknown/release/metronome_core.wasm",
+  "wasm-bindgen --target web --out-dir web/generated target/wasm32-unknown-unknown/release/metronome_core.wasm",
 ]
+
+[tasks.web-setup]
+description = "Generate browser bindings and install locked web dependencies"
+depends = ["web-bindings"]
+dir = "web"
+run = "npm ci"
+
+[tasks.web-dev]
+description = "Run the Vite Plus development server"
+depends = ["web-setup"]
+dir = "web"
+run = "vp dev"
+
+[tasks.web-check]
+description = "Type-check the browser client"
+depends = ["web-setup"]
+dir = "web"
+run = "tsc --noEmit"
 
 [tasks.web-build]
 description = "Build the static browser client into web/dist"
-depends = ["web-bindings"]
+depends = ["web-setup"]
 dir = "web"
 run = [
-  "npm ci",
-  "npm run build",
+  "tsc --noEmit",
+  "vp build",
   "mkdir -p dist/licenses",
   "cp ../android/licenses/*.txt dist/licenses/",
 ]
