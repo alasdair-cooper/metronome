@@ -119,10 +119,10 @@ on `main`. To enable proposals, install a repository-scoped GitHub App with
 Contents, Pull requests, and Issues write permissions. Set the repository
 variable `RELEASE_APP_ID` and Actions secret `RELEASE_APP_PRIVATE_KEY`.
 
-On the release PR, increment `versionCode` by one after Release Please updates
-`versionName`. Require the **Android release version** check on `main` to enforce
-this before merge. This workflow only proposes versions; it does not create
-GitHub Releases or publish APKs.
+After Release Please updates `versionName`, the workflow sets the release PR's
+`versionCode` to one higher than `main`. The **Android release version** check
+enforces this before merge. This workflow only proposes versions; it does not
+create GitHub Releases or publish APKs.
 
 ### Signed APKs
 
