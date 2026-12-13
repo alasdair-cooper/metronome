@@ -23,10 +23,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: android-signing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v4
         with:
           install: false
       - name: Install Android build tools
@@ -48,7 +48,7 @@ jobs:
           trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE"
           mise exec -- sh android/sign-apk.sh metronome.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: metronome-release-apk
           path: metronome.apk
@@ -61,10 +61,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: metronome-release-apk
       - name: Publish verified APK

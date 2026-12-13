@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # A GitHub App token lets updates to the release PR trigger required checks.
-      - uses: actions/create-github-app-token@v2
+      - uses: actions/create-github-app-token@v3
         id: token
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
@@ -24,7 +24,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@v5
         id: release
         with:
           token: ${{ steps.token.outputs.token }}
