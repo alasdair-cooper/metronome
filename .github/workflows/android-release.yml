@@ -1,10 +1,13 @@
 name: Package Android release
 
 on:
+  push:
+    branches: [main]
+    paths: [android/version.json]
   workflow_dispatch:
     inputs:
-      draft:
-        description: Attach the APK to a draft GitHub Release
+      publish:
+        description: Publish this version to GitHub Releases
         type: boolean
         default: false
 
@@ -51,8 +54,8 @@ jobs:
           path: metronome.apk
           if-no-files-found: error
 
-  draft:
-    if: inputs.draft
+  publish:
+    if: github.event_name == 'push' || inputs.publish
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -64,7 +67,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: metronome-release-apk
-      - name: Attach APK to draft release
+      - name: Publish verified APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -76,13 +79,10 @@ jobs:
             echo "Tag $tag already exists; refusing to modify a release for it."
             exit 1
           fi
-          if release=$(gh release view "$tag" --json isDraft,targetCommitish,assets); then
+          if release=$(gh release view "$tag" --json isDraft,targetCommitish); then
             jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' <<< "$release"
-            if jq -e 'any(.assets[]; .name == "metronome.apk")' <<< "$release"; then
-              echo "APK already attached to this draft."
-              exit 0
-            fi
           else
-            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "$tag"
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Metronome $tag" --generate-notes
           fi
-          gh release upload "$tag" metronome.apk
+          gh release upload "$tag" metronome.apk --clobber
+          gh release edit "$tag" --draft=false

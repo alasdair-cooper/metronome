@@ -134,16 +134,16 @@ keep a secure backup: Android requires the same key for in-place updates.
 The packaging workflow accepts Android SDK licenses non-interactively in CI;
 review those terms before enabling it.
 
-After the release PR merges, run **Package Android release** on `main`.
-Leave **draft** off to rehearse signing and download the verified APK as an
-Actions artifact. Enable **draft** to attach it to a draft `v<versionName>`
-release targeting the exact workflow commit. If the upload fails, rerun that
-workflow run to retry without creating another draft.
+Merging a release PR changes `android/version.json` on `main` and starts
+**Package Android release**. The workflow builds the exact merged commit,
+signs and verifies the APK, attaches it to a draft `v<versionName>` release,
+and publishes automatically once the upload succeeds. If packaging or upload
+fails, rerun the failed workflow; the release remains unpublished.
 
-Before publishing the draft in GitHub, confirm its target and APK version,
-copy the corresponding notes from `CHANGELOG.md`, and test installation and
-an in-place update from an older APK signed with the same key. A debug-signed
-installation generally needs to be uninstalled first, which removes its data.
+You can also run the workflow manually on `main` with **publish** off to
+download an Actions artifact for testing without creating a release. A
+debug-signed installation generally needs to be uninstalled before installing
+a release-signed APK, which removes its data.
 
 ## Build and run
 
