@@ -38,6 +38,10 @@ type-checks the SolidJS client against the generated WebAssembly declarations.
 `web/dist/`. Serve that directory over HTTP(S) with `.wasm` files served as
 `application/wasm`.
 
+The web app links to the [Metronome privacy policy](web/public/privacy.html),
+served at `/privacy.html`. After deployment, use the public HTTPS URL for that
+page in Google Play Console.
+
 ### VPS deployment
 
 The [image workflow](.github/workflows/image.yml) publishes the browser image to
