@@ -1,8 +1,14 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val appVersion = JsonSlurper().parseText(
+    providers.fileContents(rootProject.layout.projectDirectory.file("version.json")).asText.get()
+) as Map<*, *>
 
 android {
     namespace = "alasdaircooper.metronome"
@@ -13,8 +19,8 @@ android {
         applicationId = "alasdaircooper.metronome"
         minSdk = 34
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersion["versionCode"] as Int
+        versionName = appVersion["versionName"] as String
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
