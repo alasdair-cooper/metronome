@@ -46,12 +46,20 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 
+.site-footer {
+  padding: 0 1.25rem 1rem;
+  text-align: center;
+  font-size: .875rem;
+}
+
+.site-footer a { color: var(--muted); }
+
 main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: center;
   width: min(100%, 32rem);
-  min-height: 100svh;
+  min-height: calc(100svh - 2.25rem);
   margin-inline: auto;
   padding: 2rem 1.25rem;
   text-align: center;
