@@ -140,7 +140,7 @@ fun MetronomeScreen(
     }
     if (showSettings) {
         ModalBottomSheet(onDismissRequest = { showSettings = false }) {
-            RhythmSettings(view, onConfigure, onDone = { showSettings = false })
+            RhythmSettings(view, onConfigure)
         }
     }
 }
@@ -319,10 +319,9 @@ private fun StepButton(
 private fun RhythmSettings(
     view: ViewModel,
     onConfigure: (UInt, UInt, Boolean) -> Unit,
-    onDone: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-        .padding(horizontal = 24.dp).navigationBarsPadding()) {
+        .padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
         Text("Rhythm", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -356,9 +355,6 @@ private fun RhythmSettings(
             Text("Accent first beat")
             Switch(view.accent, onCheckedChange = { onConfigure(view.beats, view.subdivision, it) },
                 modifier = Modifier.semantics { contentDescription = "Accent first beat" })
-        }
-        FilledTonalButton(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
-            Text("Done")
         }
     }
 }
