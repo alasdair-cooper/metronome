@@ -18,7 +18,7 @@ from the repository root:
 
 ```sh
 mise trust
-mise install rust cargo:wasm-bindgen-cli node
+mise install rust cargo:wasm-bindgen-cli node npm:vite-plus npm:typescript
 mise run web-serve
 ```
 
@@ -32,8 +32,11 @@ repeat after 400 ms, accelerating after two seconds. Release, move the pointer
 outside the button, or leave the window to stop. Tempo stays within 20–300 BPM;
 halving rounds half-beats up.
 
-`mise run web-build` builds a self-contained static site in `web/dist/`. Serve
-that directory over HTTP(S) with `.wasm` files served as `application/wasm`.
+`mise run web-dev` starts the Vite Plus development server. `mise run web-check`
+type-checks the SolidJS client against the generated WebAssembly declarations.
+`mise run web-build` type-checks and builds a self-contained static site in
+`web/dist/`. Serve that directory over HTTP(S) with `.wasm` files served as
+`application/wasm`.
 
 ### VPS deployment
 

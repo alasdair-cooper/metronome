@@ -1,7 +1,8 @@
 import { createMemo, createSignal, For, onSettled } from "solid-js";
 import { render } from "@solidjs/web";
 import init, { WebCore } from "../generated/metronome_core.js";
-import { Playback } from "./audio.js";
+import { Playback } from "./audio";
+import type { AppEvent, Request, Rhythm, Settings, ViewModel } from "./protocol";
 import "./style.css";
 
 const MIN_BPM = 20;
@@ -13,13 +14,18 @@ const SUBDIVISIONS = navigator.language.toLowerCase() === "en-gb"
   : ["Quarter notes", "Eighth notes", "Triplets", "Sixteenth notes"];
 const STORAGE_KEY = "metronome.settings";
 
-function readSettings(defaults) {
+function readSettings(defaults: Settings): Settings {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    const isUnsigned = value => Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
-    if (saved && [saved.bpm, saved.beats, saved.subdivision].every(isUnsigned)
-        && typeof saved.accent === "boolean") {
-      return saved;
+    const entry = localStorage.getItem(STORAGE_KEY);
+    const saved: unknown = entry === null ? null : JSON.parse(entry);
+    const isUnsigned = (value: unknown): value is number =>
+      typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
+    if (saved && typeof saved === "object"
+        && "bpm" in saved && isUnsigned(saved.bpm)
+        && "beats" in saved && isUnsigned(saved.beats)
+        && "subdivision" in saved && isUnsigned(saved.subdivision)
+        && "accent" in saved && typeof saved.accent === "boolean") {
+      return { bpm: saved.bpm, beats: saved.beats, subdivision: saved.subdivision, accent: saved.accent };
     }
   } catch {
     // The client still works if storage is unavailable or the entry is invalid.
@@ -27,11 +33,11 @@ function readSettings(defaults) {
   return defaults;
 }
 
-function TempoStep(props) {
-  let timer;
+function TempoStep(props: { delta: number; label: string; disabled: boolean; onStep: () => void }) {
+  let timer: number | undefined;
   let holding = false;
-  let started;
-  let pointerId;
+  let started = 0;
+  let pointerId: number | undefined;
   const stop = () => {
     clearTimeout(timer);
     holding = false;
@@ -101,43 +107,45 @@ function TempoStep(props) {
   );
 }
 
-function Metronome({ core }) {
-  let currentView = JSON.parse(core.view());
+function Metronome({ core }: { core: WebCore }) {
+  const readView = (): ViewModel => JSON.parse(core.view());
+  let currentView = readView();
   const presets = currentView.tempo_presets;
   const [view, setView] = createSignal(currentView);
   const [status, setStatus] = createSignal("");
   const beatNumbers = createMemo(() => BAR_LENGTHS.slice(0, view().beats));
   const beatCount = () => `${view().beats} ${view().beats === 1 ? "beat" : "beats"}`;
-  let tempoInput;
-  let rhythmDialog;
+  let tempoInput!: HTMLInputElement;
+  let rhythmDialog!: HTMLDialogElement;
 
-  function dispatch(event) {
+  function dispatch(event: AppEvent) {
     handleRequests(core.update(JSON.stringify(event)));
   }
 
-  function handleRequests(requests) {
-    for (const { id, effect } of JSON.parse(requests)) {
+  function handleRequests(requests: string) {
+    const decoded: Request[] = JSON.parse(requests);
+    for (const { id, effect } of decoded) {
       if ("Render" in effect) {
         // Event handlers need the latest view even before Solid commits the DOM update.
-        currentView = JSON.parse(core.view());
+        currentView = readView();
         setView(currentView);
-      } else if (effect.LoadSettings) {
+      } else if ("LoadSettings" in effect) {
         const settings = readSettings(effect.LoadSettings.defaults);
         handleRequests(core.resolve(id, JSON.stringify(settings)));
-      } else if (effect.SaveSettings) {
+      } else if ("SaveSettings" in effect) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(effect.SaveSettings.settings));
         } catch {
           // Storage can be disabled or full.
         }
-      } else if (effect.Playback) {
+      } else if ("Playback" in effect) {
         const operation = effect.Playback;
         if (operation === "Stop") {
           playback.stop();
-        } else if (operation.Start) {
+        } else if ("Start" in operation) {
           // Invoke start in the Play click handler so Web Audio can use the user gesture.
           void playback.start(operation.Start);
-        } else if (operation.Configure) {
+        } else if ("Configure" in operation) {
           playback.configure(operation.Configure);
         }
       }
@@ -171,27 +179,27 @@ function Metronome({ core }) {
     };
   });
 
-  function setTempo(bpm) {
+  function setTempo(bpm: number) {
     dispatch({ SetTempo: { bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, bpm)) } });
   }
 
-  function adjustTempo(delta) {
+  function adjustTempo(delta: number) {
     tempoInput.blur();
     dispatch({ AdjustTempo: { delta } });
   }
 
-  function scaleTempo(factor) {
+  function scaleTempo(factor: number) {
     tempoInput.blur();
     setTempo(Math.round(currentView.bpm * factor));
   }
 
-  function commitTempo(event) {
+  function commitTempo(event: FocusEvent & { currentTarget: HTMLInputElement }) {
     const bpm = event.currentTarget.valueAsNumber;
     if (Number.isInteger(bpm) && bpm !== currentView.bpm) setTempo(bpm);
-    event.currentTarget.value = currentView.bpm;
+    event.currentTarget.value = String(currentView.bpm);
   }
 
-  function selectPreset(event) {
+  function selectPreset(event: Event & { currentTarget: HTMLSelectElement }) {
     const bpm = Number(event.currentTarget.value);
     tempoInput.blur();
     setTempo(bpm);
@@ -204,7 +212,7 @@ function Metronome({ core }) {
     dispatch("TogglePlayback");
   }
 
-  function configure(change) {
+  function configure(change: Partial<Rhythm>) {
     const { beats, subdivision, accent } = currentView;
     dispatch({ Configure: { beats, subdivision, accent, ...change } });
   }
@@ -226,7 +234,7 @@ function Metronome({ core }) {
                  min={MIN_BPM} max={MAX_BPM} value={view().bpm} aria-label="Tempo in beats per minute"
                  onFocus={event => event.currentTarget.select()} onBlur={commitTempo}
                  onKeyDown={event => {
-                   if (event.key === "Escape") event.currentTarget.value = currentView.bpm;
+                   if (event.key === "Escape") event.currentTarget.value = String(currentView.bpm);
                    if (event.key === "Escape" || event.key === "Enter") event.currentTarget.blur();
                  }} />
         </div>
@@ -300,6 +308,7 @@ function Metronome({ core }) {
 }
 
 const root = document.getElementById("app");
+if (!root) throw new Error("Missing metronome app root");
 try {
   await init();
   const core = new WebCore();
