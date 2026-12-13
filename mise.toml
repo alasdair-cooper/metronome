@@ -9,11 +9,8 @@ node = "26.14.0"
 "npm:vite-plus" = "1.10.0"
 "npm:typescript" = "5.9.3"
 
-[hooks]
-postinstall = { task = "git-hooks" }
-
 [tasks.git-hooks]
-description = "Enable the repository's Conventional Commit hook"
+description = "Optionally enable the repository's Conventional Commit hook"
 run = '''
 set -eu
 [ -z "${CI:-}" ] || exit 0
