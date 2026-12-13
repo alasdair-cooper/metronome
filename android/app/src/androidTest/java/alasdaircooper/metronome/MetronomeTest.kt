@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.lifecycle.ViewModelProvider
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Before
@@ -126,7 +127,8 @@ class MetronomeTest {
         compose.onNodeWithText("Rhythm").assertIsDisplayed()
         compose.onNodeWithContentDescription("More beats").performClick()
         compose.onNodeWithText("Triplets").performClick()
-        compose.onNodeWithText("Done").performScrollTo().performClick()
+        pressBack()
+        compose.onNodeWithText("Rhythm").assertDoesNotExist()
         compose.onNodeWithText("4 beats · Triplets · Accent on 1").assertExists()
     }
 
