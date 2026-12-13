@@ -10,19 +10,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
     private val core: MetronomeCore by viewModels()
     private val audioManager by lazy { getSystemService(AudioManager::class.java) }
     private val handler = Handler(Looper.getMainLooper())
     private var mediaAudible: Boolean? = null
+    private var mediaVolumeIsZero by mutableStateOf(false)
 
     // AudioManager has no public listener for media stream volume changes.
     // Read the active route while visible so hardware and system controls both work.
     private val watchMediaVolume = object : Runnable {
         override fun run() {
             val stream = AudioManager.STREAM_MUSIC
-            val audible = audioManager.getStreamVolume(stream) > 0 && !audioManager.isStreamMute(stream)
+            mediaVolumeIsZero = audioManager.getStreamVolume(stream) == 0
+            val audible = !mediaVolumeIsZero && !audioManager.isStreamMute(stream)
             if (audible != mediaAudible) {
                 mediaAudible = audible
                 core.setMediaAudible(audible)
@@ -44,6 +49,7 @@ class MainActivity : ComponentActivity() {
             StudyTheme {
                 MetronomeScreen(
                     view = core.view,
+                    mediaVolumeIsZero = mediaVolumeIsZero,
                     onAdjust = { core.update(Event.AdjustTempo(it)) },
                     onTap = core::tap,
                     onConfigure = { beats, subdivision, accent ->

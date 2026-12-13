@@ -66,13 +66,10 @@ class MetronomeTest {
     }
 
     @Test
-    fun coarseAndScaledTempoChangesClampThroughRust() {
+    fun coarseTempoChangesClampThroughRust() {
         compose.onNodeWithContentDescription("Increase tempo by 10").performClick()
         compose.onNodeWithText("82").assertIsDisplayed()
         compose.onNodeWithContentDescription("Decrease tempo by 10").performClick()
-        compose.onNodeWithContentDescription("Half tempo").performClick()
-        compose.onNodeWithText("36").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Double tempo").performClick()
         compose.onNodeWithText("72").assertIsDisplayed()
         compose.runOnIdle {
             ViewModelProvider(compose.activity)[MetronomeCore::class.java].update(Event.SetTempo(295u))
@@ -83,7 +80,7 @@ class MetronomeTest {
         compose.runOnIdle {
             ViewModelProvider(compose.activity)[MetronomeCore::class.java].update(Event.SetTempo(21u))
         }
-        compose.onNodeWithContentDescription("Half tempo").performClick()
+        compose.onNodeWithContentDescription("Decrease tempo by 10").performClick()
         compose.onNodeWithText("20").assertIsDisplayed()
         compose.onNodeWithContentDescription("Decrease tempo by 10").assertIsNotEnabled()
     }
@@ -159,12 +156,22 @@ class MetronomeTest {
 
     @Test
     fun mediaVolumeStartsAndStopsPlayback() {
-        setVolume(0)
-        waitForPlayback(false)
+        val muted = compose.onNodeWithText("Media volume is muted")
+        // Transition from a known audible state so waiting for playback also waits for the poll.
         setVolume(1)
         waitForPlayback(true)
+        muted.assertDoesNotExist()
         setVolume(0)
         waitForPlayback(false)
+        muted.assertIsDisplayed()
+        setVolume(1)
+        waitForPlayback(true)
+        muted.assertDoesNotExist()
+        compose.runOnIdle {
+            ViewModelProvider(compose.activity)[MetronomeCore::class.java].stop()
+        }
+        waitForPlayback(false)
+        muted.assertDoesNotExist()
     }
 
     @Test

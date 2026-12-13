@@ -53,11 +53,10 @@ the VPS deployment workflow live in
 
 - While the app is open, raise media volume above zero to play or set it to
   zero to stop. The device's volume buttons control media volume in the app.
+  At zero volume, **Media volume is muted** appears below the tempo.
 - Use the −10 / − / + / +10 rail, or tap the large number to edit the tempo
   inline (20–300 BPM). Hold a rail button to repeat after 400 ms, speeding up
   after two seconds. Release or drag away to stop.
-- **½ tempo** and **2× tempo** halve or double the tempo. Halving rounds
-  half-beats up to a whole BPM; all adjustments clamp to the same tempo limits.
 - Tap the Italian tempo marking to choose a preset BPM.
 - Tap **Tap to set tempo** repeatedly in time with the beat; two taps establish
   a tempo and up to six taps smooth it. A gap over three seconds begins a new
