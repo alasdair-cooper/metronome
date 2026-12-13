@@ -101,10 +101,12 @@ subjects and PR titles (for example, `fix: correct tap timing` or
 `feat(audio)!: change playback controls`). In Delta, `/commit` helps prepare a
 message from the staged changes.
 
-When `mise install` installs tools, its post-install hook enables the checked-in
-Git `commit-msg` hook. If your tools are already installed, run
-`mise run git-hooks` directly. Setup skips CI and preserves an existing custom
-hooks path or active Git hook.
+Local hook installation is optional and is not part of `mise install`. For
+automatic feedback on commits, run `mise run git-hooks` from a terminal with
+permission to update the checkout's Git config. The task skips CI and preserves
+an existing custom hooks path or active Git hook. Without installing the hook,
+you can check a proposed message by saving it to a file and running
+`.githooks/commit-msg <message-file>` directly.
 
 GitHub Actions checks PR titles targeting `main` with the same validator.
 In GitHub repository settings, require **Conventional PR title** on `main` and
