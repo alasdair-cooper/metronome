@@ -81,7 +81,7 @@ fun MetronomeScreen(
                     Modifier.widthIn(max = 400.dp).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TempoEditor(view.bpm, onTempo, Modifier.weight(1f))
+                    TempoEditor(view.bpm, view.limits.minBpm..view.limits.maxBpm, onTempo, Modifier.weight(1f))
                 }
                 Text("bpm", fontFamily = Sans, color = colors.onSurfaceVariant, fontSize = 12.sp)
                 Row(
@@ -99,7 +99,7 @@ fun MetronomeScreen(
                             },
                             label = (if (delta < 0) "Decrease tempo" else "Increase tempo") +
                                 if (delta == -10 || delta == 10) " by 10" else "",
-                            enabled = if (delta < 0) view.bpm > 20u else view.bpm < 300u,
+                            enabled = if (delta < 0) view.bpm > view.limits.minBpm else view.bpm < view.limits.maxBpm,
                             modifier = Modifier.weight(1f),
                             fine = delta == -1 || delta == 1,
                         ) {
@@ -109,12 +109,12 @@ fun MetronomeScreen(
                     }
                 }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(enabled = view.bpm > 20u,
+                    OutlinedButton(enabled = view.bpm > view.limits.minBpm,
                         onClick = { focus.clearFocus(); onTempo((view.bpm + 1u) / 2u) },
                         modifier = Modifier.semantics { contentDescription = "Half tempo" }) {
                         Text("½ tempo")
                     }
-                    OutlinedButton(enabled = view.bpm < 300u,
+                    OutlinedButton(enabled = view.bpm < view.limits.maxBpm,
                         onClick = { focus.clearFocus(); onTempo(view.bpm * 2u) },
                         modifier = Modifier.semantics { contentDescription = "Double tempo" }) {
                         Text("2× tempo")
@@ -328,17 +328,17 @@ private fun RhythmSettings(
             horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Beats per bar")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(enabled = view.beats > 1u,
+                IconButton(enabled = view.beats > view.limits.minBeats,
                     onClick = { onConfigure(view.beats - 1u, view.subdivision, view.accent) },
                     modifier = Modifier.semantics { contentDescription = "Fewer beats" }) { Text("−") }
                 Text(view.beats.toString(), Modifier.padding(horizontal = 8.dp))
-                IconButton(enabled = view.beats < 12u,
+                IconButton(enabled = view.beats < view.limits.maxBeats,
                     onClick = { onConfigure(view.beats + 1u, view.subdivision, view.accent) },
                     modifier = Modifier.semantics { contentDescription = "More beats" }) { Text("+") }
             }
         }
         Text("Subdivision", Modifier.padding(top = 16.dp))
-        listOf(1u, 2u, 3u, 4u).forEach { subdivision ->
+        (view.limits.minSubdivision..view.limits.maxSubdivision).forEach { subdivision ->
             Row(
                 Modifier.fillMaxWidth().selectable(
                     selected = view.subdivision == subdivision, role = Role.RadioButton,

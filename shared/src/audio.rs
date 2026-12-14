@@ -1,5 +1,5 @@
 //! Sample-clock synthesis, independent of UI timers and platform audio APIs.
-use crate::app::{MAX_BPM, MIN_BPM};
+use crate::app::{MAX_BEATS, MAX_BPM, MAX_SUBDIVISION, MIN_BEATS, MIN_BPM, MIN_SUBDIVISION};
 use std::f64::consts::TAU;
 use std::sync::Mutex;
 
@@ -96,8 +96,8 @@ impl AudioFfi {
             .map(|_| {
                 synth.sample(
                     bpm.clamp(MIN_BPM, MAX_BPM),
-                    beats.clamp(1, 12),
-                    subdivision.clamp(1, 4),
+                    beats.clamp(MIN_BEATS, MAX_BEATS),
+                    subdivision.clamp(MIN_SUBDIVISION, MAX_SUBDIVISION),
                     accent,
                 )
             })
