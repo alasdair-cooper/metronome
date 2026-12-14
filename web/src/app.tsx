@@ -6,24 +6,28 @@ import type { Rhythm } from "./protocol";
 import { TempoStep } from "./tempo-step";
 import "./style.css";
 
-const MIN_BPM = 20;
-const MAX_BPM = 300;
-const BAR_LENGTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 const SYMBOLS = ["♩", "♫", "³♫", "♬"];
 const SUBDIVISIONS = navigator.language.toLowerCase() === "en-gb"
   ? ["Crotchets", "Quavers", "Triplets", "Semiquavers"]
   : ["Quarter notes", "Eighth notes", "Triplets", "Sixteenth notes"];
 
+const range = (min: number, max: number) =>
+  Array.from({ length: max - min + 1 }, (_, index) => min + index);
+const subdivisionLabel = (count: number) => SUBDIVISIONS[count - 1] ?? `${count} per beat`;
+
 const Metronome = ({ core }: { core: WebCore }) => {
   const { view, latestView, status, dispatch, togglePlayback } = createMetronome(core);
-  const presets = latestView().tempo_presets;
-  const beatNumbers = createMemo(() => BAR_LENGTHS.slice(0, view().beats));
+  const { limits, tempo_presets: presets } = latestView();
+  const { min_bpm: minBpm, max_bpm: maxBpm } = limits;
+  const barLengths = range(limits.min_beats, limits.max_beats);
+  const subdivisions = range(limits.min_subdivision, limits.max_subdivision);
+  const beatNumbers = createMemo(() => range(1, view().beats));
   const beatCount = () => `${view().beats} ${view().beats === 1 ? "beat" : "beats"}`;
   let tempoInput!: HTMLInputElement;
   let rhythmDialog!: HTMLDialogElement;
 
   const setTempo = (bpm: number) => {
-    dispatch({ SetTempo: { bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, bpm)) } });
+    dispatch({ SetTempo: { bpm: Math.max(minBpm, Math.min(maxBpm, bpm)) } });
   };
 
   const adjustTempo = (delta: number) => {
@@ -68,7 +72,7 @@ const Metronome = ({ core }: { core: WebCore }) => {
         </div>
         <div class="tempo">
           <input id="tempo" ref={tempoInput} type="number" inputmode="numeric"
-                 min={MIN_BPM} max={MAX_BPM} value={view().bpm} aria-label="Tempo in beats per minute"
+                 min={minBpm} max={maxBpm} value={view().bpm} aria-label="Tempo in beats per minute"
                  onFocus={event => event.currentTarget.select()} onBlur={commitTempo}
                  onKeyDown={event => {
                    if (event.key === "Escape") event.currentTarget.value = String(latestView().bpm);
@@ -80,14 +84,14 @@ const Metronome = ({ core }: { core: WebCore }) => {
           {[-10, -1, 1, 10].map(delta =>
             <TempoStep delta={delta}
                        label={`${delta < 0 ? "Decrease" : "Increase"} tempo${Math.abs(delta) === 10 ? " by 10" : ""}`}
-                       disabled={delta < 0 ? view().bpm <= MIN_BPM : view().bpm >= MAX_BPM}
+                       disabled={delta < 0 ? view().bpm <= minBpm : view().bpm >= maxBpm}
                        onStep={() => adjustTempo(delta)} />
           )}
         </div>
         <div class="tempo-scales">
-          <button type="button" aria-label="Half tempo" disabled={view().bpm <= MIN_BPM}
+          <button type="button" aria-label="Half tempo" disabled={view().bpm <= minBpm}
                   onClick={() => scaleTempo(.5)}>½ tempo</button>
-          <button type="button" aria-label="Double tempo" disabled={view().bpm >= MAX_BPM}
+          <button type="button" aria-label="Double tempo" disabled={view().bpm >= maxBpm}
                   onClick={() => scaleTempo(2)}>2× tempo</button>
         </div>
         <p id="hold-hint" class="caption">Tap for precision · Hold to move faster</p>
@@ -114,7 +118,7 @@ const Metronome = ({ core }: { core: WebCore }) => {
           rhythmDialog.showModal();
         }}>
           <span id="subdivision-symbol" aria-hidden="true">{SYMBOLS[view().subdivision - 1]}</span>
-          <span>{beatCount()} · {SUBDIVISIONS[view().subdivision - 1]} · {view().accent ? "Accent on 1" : "No accent"}</span>
+          <span>{beatCount()} · {subdivisionLabel(view().subdivision)} · {view().accent ? "Accent on 1" : "No accent"}</span>
         </button>
       </div>
       <p id="status" role="status">{status()}</p>
@@ -124,14 +128,14 @@ const Metronome = ({ core }: { core: WebCore }) => {
           <label class="setting">
             Beats per bar
             <select onChange={event => configure({ beats: Number(event.currentTarget.value) })}>
-              {BAR_LENGTHS.map(count => <option value={count} selected={view().beats === count}>{count}</option>)}
+              {barLengths.map(count => <option value={count} selected={view().beats === count}>{count}</option>)}
             </select>
           </label>
           <label class="setting">
             Subdivision
             <select onChange={event => configure({ subdivision: Number(event.currentTarget.value) })}>
-              {SUBDIVISIONS.map((name, index) =>
-                <option value={index + 1} selected={view().subdivision === index + 1}>{name}</option>
+              {subdivisions.map(count =>
+                <option value={count} selected={view().subdivision === count}>{subdivisionLabel(count)}</option>
               )}
             </select>
           </label>

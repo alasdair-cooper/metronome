@@ -9,6 +9,14 @@ export interface Settings {
 export type Rhythm = Omit<Settings, "bpm">;
 
 export interface ViewModel extends Settings {
+  limits: {
+    min_bpm: number;
+    max_bpm: number;
+    min_beats: number;
+    max_beats: number;
+    min_subdivision: number;
+    max_subdivision: number;
+  };
   marking: string;
   tempo_presets: { name: string; bpm: number }[];
   playing: boolean;
