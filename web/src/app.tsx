@@ -1,8 +1,9 @@
-import { createMemo, createSignal, For, onSettled } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { render } from "@solidjs/web";
 import init, { WebCore } from "../generated/metronome_core.js";
-import { Playback } from "./audio";
-import type { AppEvent, Request, Rhythm, Settings, ViewModel } from "./protocol";
+import { createMetronome } from "./core";
+import type { Rhythm } from "./protocol";
+import { TempoStep } from "./tempo-step";
 import "./style.css";
 
 const MIN_BPM = 20;
@@ -12,210 +13,46 @@ const SYMBOLS = ["♩", "♫", "³♫", "♬"];
 const SUBDIVISIONS = navigator.language.toLowerCase() === "en-gb"
   ? ["Crotchets", "Quavers", "Triplets", "Semiquavers"]
   : ["Quarter notes", "Eighth notes", "Triplets", "Sixteenth notes"];
-const STORAGE_KEY = "metronome.settings";
 
-function readSettings(defaults: Settings): Settings {
-  try {
-    const entry = localStorage.getItem(STORAGE_KEY);
-    const saved: unknown = entry === null ? null : JSON.parse(entry);
-    const isUnsigned = (value: unknown): value is number =>
-      typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffff_ffff;
-    if (saved && typeof saved === "object"
-        && "bpm" in saved && isUnsigned(saved.bpm)
-        && "beats" in saved && isUnsigned(saved.beats)
-        && "subdivision" in saved && isUnsigned(saved.subdivision)
-        && "accent" in saved && typeof saved.accent === "boolean") {
-      return { bpm: saved.bpm, beats: saved.beats, subdivision: saved.subdivision, accent: saved.accent };
-    }
-  } catch {
-    // The client still works if storage is unavailable or the entry is invalid.
-  }
-  return defaults;
-}
-
-function TempoStep(props: { delta: number; label: string; disabled: boolean; onStep: () => void }) {
-  let timer: number | undefined;
-  let holding = false;
-  let started = 0;
-  let pointerId: number | undefined;
-  const stop = () => {
-    clearTimeout(timer);
-    holding = false;
-    pointerId = undefined;
-  };
-  const repeat = () => {
-    if (!holding || props.disabled) return stop();
-    props.onStep();
-    timer = setTimeout(repeat, performance.now() - started >= 2_000 ? 45 : 90);
-  };
-  const start = () => {
-    if (holding || props.disabled) return;
-    holding = true;
-    started = performance.now();
-    props.onStep();
-    timer = setTimeout(repeat, 400);
-  };
-  onSettled(() => {
-    const onVisibilityChange = () => { if (document.hidden) stop(); };
-    window.addEventListener("blur", stop);
-    window.addEventListener("pagehide", stop);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      stop();
-      window.removeEventListener("blur", stop);
-      window.removeEventListener("pagehide", stop);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  });
-  return (
-    <button type="button" class={{ step: true, fine: Math.abs(props.delta) === 1 }}
-            aria-label={props.label} disabled={props.disabled}
-            onPointerDown={event => {
-              if (!event.isPrimary || event.button !== 0 || holding) return;
-              event.currentTarget.setPointerCapture(event.pointerId);
-              start();
-              pointerId = event.pointerId;
-            }}
-            onPointerMove={event => {
-              if (event.pointerId !== pointerId) return;
-              const bounds = event.currentTarget.getBoundingClientRect();
-              if (event.clientX < bounds.left || event.clientX > bounds.right ||
-                  event.clientY < bounds.top || event.clientY > bounds.bottom) stop();
-            }}
-            onPointerUp={event => { if (event.pointerId === pointerId) stop(); }}
-            onPointerCancel={stop} onLostPointerCapture={stop} onBlur={stop}
-            onKeyDown={event => {
-              if (event.key === " " || event.key === "Enter") {
-                event.preventDefault();
-                if (!event.repeat) start();
-              }
-            }}
-            onKeyUp={event => {
-              if (event.key === " " || event.key === "Enter") {
-                event.preventDefault();
-                stop();
-              }
-            }}
-            onClick={event => {
-              // Pointer and keyboard presses are handled above; retain native
-              // click activation for assistive technology without a double step.
-              if (event.detail === 0 && !props.disabled) props.onStep();
-            }}
-            onContextMenu={event => event.preventDefault()}>
-      {props.delta === -1 ? "−" : props.delta === 1 ? "+" : props.delta < 0 ? "−10" : "+10"}
-    </button>
-  );
-}
-
-function Metronome({ core }: { core: WebCore }) {
-  const readView = (): ViewModel => JSON.parse(core.view());
-  let currentView = readView();
-  const presets = currentView.tempo_presets;
-  const [view, setView] = createSignal(currentView);
-  const [status, setStatus] = createSignal("");
+const Metronome = ({ core }: { core: WebCore }) => {
+  const { view, latestView, status, dispatch, togglePlayback } = createMetronome(core);
+  const presets = latestView().tempo_presets;
   const beatNumbers = createMemo(() => BAR_LENGTHS.slice(0, view().beats));
   const beatCount = () => `${view().beats} ${view().beats === 1 ? "beat" : "beats"}`;
   let tempoInput!: HTMLInputElement;
   let rhythmDialog!: HTMLDialogElement;
 
-  function dispatch(event: AppEvent) {
-    handleRequests(core.update(JSON.stringify(event)));
-  }
-
-  function handleRequests(requests: string) {
-    const decoded: Request[] = JSON.parse(requests);
-    for (const { id, effect } of decoded) {
-      if ("Render" in effect) {
-        // Event handlers need the latest view even before Solid commits the DOM update.
-        currentView = readView();
-        setView(currentView);
-      } else if ("LoadSettings" in effect) {
-        const settings = readSettings(effect.LoadSettings.defaults);
-        handleRequests(core.resolve(id, JSON.stringify(settings)));
-      } else if ("SaveSettings" in effect) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(effect.SaveSettings.settings));
-        } catch {
-          // Storage can be disabled or full.
-        }
-      } else if ("Playback" in effect) {
-        const operation = effect.Playback;
-        if (operation === "Stop") {
-          playback.stop();
-        } else if ("Start" in operation) {
-          // Invoke start in the Play click handler so Web Audio can use the user gesture.
-          void playback.start(operation.Start);
-        } else if ("Configure" in operation) {
-          playback.configure(operation.Configure);
-        }
-      }
-    }
-  }
-
-  function stop() {
-    if (currentView.playing) dispatch("Stop");
-  }
-
-  const playback = new Playback(
-    index => dispatch({ Beat: { index } }),
-    message => {
-      dispatch("PlaybackInterrupted");
-      setStatus(message);
-    },
-  );
-  dispatch("Initialize");
-
-  onSettled(() => {
-    const onVisibilityChange = () => {
-      if (document.hidden) stop();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("pagehide", stop);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("pagehide", stop);
-      playback.stop();
-      core.free();
-    };
-  });
-
-  function setTempo(bpm: number) {
+  const setTempo = (bpm: number) => {
     dispatch({ SetTempo: { bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, bpm)) } });
-  }
+  };
 
-  function adjustTempo(delta: number) {
+  const adjustTempo = (delta: number) => {
     tempoInput.blur();
     dispatch({ AdjustTempo: { delta } });
-  }
+  };
 
-  function scaleTempo(factor: number) {
+  const scaleTempo = (factor: number) => {
     tempoInput.blur();
-    setTempo(Math.round(currentView.bpm * factor));
-  }
+    setTempo(Math.round(latestView().bpm * factor));
+  };
 
-  function commitTempo(event: FocusEvent & { currentTarget: HTMLInputElement }) {
+  const commitTempo = (event: FocusEvent & { currentTarget: HTMLInputElement }) => {
     const bpm = event.currentTarget.valueAsNumber;
-    if (Number.isInteger(bpm) && bpm !== currentView.bpm) setTempo(bpm);
-    event.currentTarget.value = String(currentView.bpm);
-  }
+    if (Number.isInteger(bpm) && bpm !== latestView().bpm) setTempo(bpm);
+    event.currentTarget.value = String(latestView().bpm);
+  };
 
-  function selectPreset(event: Event & { currentTarget: HTMLSelectElement }) {
+  const selectPreset = (event: Event & { currentTarget: HTMLSelectElement }) => {
     const bpm = Number(event.currentTarget.value);
     tempoInput.blur();
     setTempo(bpm);
     event.currentTarget.selectedIndex = 0;
-  }
+  };
 
-  function togglePlayback() {
-    tempoInput.blur();
-    setStatus("");
-    dispatch("TogglePlayback");
-  }
-
-  function configure(change: Partial<Rhythm>) {
-    const { beats, subdivision, accent } = currentView;
+  const configure = (change: Partial<Rhythm>) => {
+    const { beats, subdivision, accent } = latestView();
     dispatch({ Configure: { beats, subdivision, accent, ...change } });
-  }
+  };
 
   return (
     <main>
@@ -234,7 +71,7 @@ function Metronome({ core }: { core: WebCore }) {
                  min={MIN_BPM} max={MAX_BPM} value={view().bpm} aria-label="Tempo in beats per minute"
                  onFocus={event => event.currentTarget.select()} onBlur={commitTempo}
                  onKeyDown={event => {
-                   if (event.key === "Escape") event.currentTarget.value = String(currentView.bpm);
+                   if (event.key === "Escape") event.currentTarget.value = String(latestView().bpm);
                    if (event.key === "Escape" || event.key === "Enter") event.currentTarget.blur();
                  }} />
         </div>
@@ -262,7 +99,10 @@ function Metronome({ core }: { core: WebCore }) {
           }</For>
         </div>
         <div class="actions">
-          <button class="play" type="button" onClick={togglePlayback}>{view().playing ? "Stop" : "Play"}</button>
+          <button class="play" type="button" onClick={() => {
+            tempoInput.blur();
+            togglePlayback();
+          }}>{view().playing ? "Stop" : "Play"}</button>
           <button type="button" aria-describedby="tap-hint" onClick={() => {
             tempoInput.blur();
             dispatch({ Tap: { timestamp_ms: Math.floor(performance.now()) } });
@@ -305,7 +145,7 @@ function Metronome({ core }: { core: WebCore }) {
       </dialog>
     </main>
   );
-}
+};
 
 const root = document.getElementById("app");
 if (!root) throw new Error("Missing metronome app root");
