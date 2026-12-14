@@ -33,8 +33,9 @@ outside the button, or leave the window to stop. Tempo stays within 20–300 BPM
 halving rounds half-beats up.
 
 `mise run web-dev` starts the Vite Plus development server. `mise run web-check`
-type-checks the SolidJS client against the generated WebAssembly declarations.
-`mise run web-build` type-checks and builds a self-contained static site in
+lints handwritten web code (use arrow functions instead of `function` declarations)
+and type-checks the SolidJS client against the generated WebAssembly declarations.
+`mise run web-build` runs those checks and builds a self-contained static site in
 `web/dist/`. Serve that directory over HTTP(S) with `.wasm` files served as
 `application/wasm`.
 

@@ -1,7 +1,13 @@
 import solid from "@solidjs/vite-plugin";
-import { defineConfig } from "vite";
 
-export default defineConfig({
+export default {
   base: "./",
   plugins: [solid()],
-});
+  lint: {
+    categories: { correctness: "off" },
+    rules: {
+      "func-style": ["error", "expression"],
+      "prefer-arrow-callback": "error",
+    },
+  },
+};

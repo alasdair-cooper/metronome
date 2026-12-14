@@ -65,17 +65,19 @@ dir = "web"
 run = "vp dev"
 
 [tasks.web-check]
-description = "Type-check the browser client"
-depends = ["web-setup"]
-dir = "web"
-run = "tsc --noEmit"
-
-[tasks.web-build]
-description = "Build the static browser client into web/dist"
+description = "Lint and type-check the browser client"
 depends = ["web-setup"]
 dir = "web"
 run = [
+  "vp lint src vite.config.ts",
   "tsc --noEmit",
+]
+
+[tasks.web-build]
+description = "Build the static browser client into web/dist"
+depends = ["web-check"]
+dir = "web"
+run = [
   "vp build",
   "mkdir -p dist/licenses",
   "cp ../android/licenses/*.txt dist/licenses/",
