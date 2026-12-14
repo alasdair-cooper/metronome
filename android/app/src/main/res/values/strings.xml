@@ -1,5 +1,8 @@
 <resources>
     <string name="app_name">Metronome</string>
+    <string name="playback_channel">Metronome playback</string>
+    <string name="playback_running">Click is running</string>
+    <string name="playback_stop">Stop</string>
     <string name="subdivision_quarter">Quarter notes</string>
     <string name="subdivision_eighth">Eighth notes</string>
     <string name="subdivision_triplet">Triplets</string>
