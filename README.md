@@ -66,15 +66,18 @@ the VPS deployment workflow live in
 - Tap the rhythm summary to open settings: 1–12 beats per bar, quarter notes,
   eighth notes, triplets, sixteenth notes, and an optional first-beat accent.
   UK English uses crotchets, quavers, and semiquavers.
-- Tempo and rhythm are remembered locally. Playback at launch follows the media
-  volume.
+- Tempo and rhythm are remembered locally. Playback on the first open in a
+  process follows the media volume.
 - Appearance follows the system's light/dark mode and dynamic theme colours.
   Fonts are bundled, with their OFL licenses
   in the APK; the app requires no network access.
 
-Playback stops when the app goes into the background, headphones disconnect, or
-another app takes audio focus. It keeps the screen awake while playing. Rotation
-retains the core; there is no background playback service.
+An active click continues when you switch apps or lock the screen. Use the
+system media control to stop it, or turn media volume to zero. Playback also
+stops when headphones disconnect or another app takes audio focus. Returning to
+the app after a stop doesn't restart the click at the same volume; lower media
+volume to zero and raise it again while the app is visible. The screen stays
+awake while the app is visible and playing.
 
 ## Setup
 
@@ -228,6 +231,8 @@ data safety declarations, and supply the public HTTPS privacy policy URL. If
 Play Console requires a closed test before granting production access, internal
 testing does not count. When eligible, select the tested bundle from the
 library for your closed or production release and submit it in Play Console.
+Declare the `mediaPlayback` foreground service in Play Console for the
+background click.
 
 ## Build and run
 
@@ -269,7 +274,7 @@ mise run android-check # Android lint and JVM tests
 mise run android-test  # Connected-device Compose smoke test
 ```
 
-Device tests exercise tempo, playback, configuration, and background stopping
+Device tests exercise tempo, playback, configuration, and background playback
 through the real Rust bridge.
 There are no separate JVM-only tests yet. Rust checks do not require Android SDK
 packages or a connected device.
@@ -308,9 +313,10 @@ and subdivisions have distinct pitches and levels.
 
 Android streams short buffers on an audio-priority worker, not the main/UI
 thread. Beat callbacks come from that stream; queued callbacks from stopped
-sessions are discarded. `MetronomeCore` retains the core across activity
-recreation, handles preferences, and releases the bridges when cleared.
-`MetronomeAudio` handles audio focus.
+sessions are discarded. The application owns `MetronomeCore` and its
+preferences across activity recreation. `MetronomePlaybackService` holds a
+media session and wake lock only during playback. `MetronomeAudio` handles audio
+focus.
 The visual beat follows the generated audio stream; device/output buffering
 can introduce a small visual/audio offset, especially with Bluetooth.
 
