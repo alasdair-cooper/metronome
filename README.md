@@ -71,6 +71,13 @@ the VPS deployment workflow live in
   Fonts are bundled, with their OFL licenses
   in the APK; the app requires no network access.
 
+The shared Android and web tempo font, Metronome Tempo Italic, is a Latin
+subset of Edwin Italic. Its original license is in `android/licenses/edwin-OFL.txt`.
+To regenerate it, install `fonttools==4.60.2` in a Python virtual environment
+and run `python android/subset-tempo-font.py /path/to/edwin_italic.otf`.
+The original font is available from Git at
+`bae8161:android/app/src/main/res/font/edwin_italic.otf`.
+
 An active click continues when you switch apps or lock the screen. Use the
 system media control to stop it, or turn media volume to zero. Playback also
 stops when headphones disconnect or another app takes audio focus. Returning to
@@ -243,6 +250,8 @@ Gradle's `preBuild` runs `mise run android-bindings`, which:
 
 1. Generates Kotlin message types from the Rust app using Crux's type generator.
 2. Uses BoltFFI to build and package the Rust library and Kotlin FFI bindings.
+   Both Android variants use the Cargo release profile for the native library,
+   since Gradle shares the generated libraries between variants.
 
 Generated files live in `android/generated/` and are ignored; do not edit them.
 Both message generation and native packaging run on every Android build, while
