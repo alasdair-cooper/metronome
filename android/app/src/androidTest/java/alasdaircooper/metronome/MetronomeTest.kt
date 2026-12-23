@@ -1,6 +1,7 @@
 package alasdaircooper.metronome
 
 import android.Manifest
+import android.app.NotificationManager
 import android.media.AudioManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -14,7 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.Lifecycle
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
@@ -35,7 +36,7 @@ class MetronomeTest {
     @Before
     fun resetCore() {
         compose.runOnIdle {
-            val core = ViewModelProvider(compose.activity)[MetronomeCore::class.java]
+            val core = compose.activity.core
             core.update(Event.SetTempo(72u))
             core.update(Event.Configure(3u, 2u, true))
         }
@@ -43,6 +44,7 @@ class MetronomeTest {
 
     @After
     fun restoreVolume() {
+        compose.runOnIdle { compose.activity.core.stop() }
         originalVolume?.let { setVolume(it) }
     }
 
@@ -72,13 +74,13 @@ class MetronomeTest {
         compose.onNodeWithContentDescription("Decrease tempo by 10").performClick()
         compose.onNodeWithText("72").assertIsDisplayed()
         compose.runOnIdle {
-            ViewModelProvider(compose.activity)[MetronomeCore::class.java].update(Event.SetTempo(295u))
+            compose.activity.core.update(Event.SetTempo(295u))
         }
         compose.onNodeWithContentDescription("Increase tempo by 10").performClick()
         compose.onNodeWithText("300").assertIsDisplayed()
         compose.onNodeWithContentDescription("Increase tempo").assertIsNotEnabled()
         compose.runOnIdle {
-            ViewModelProvider(compose.activity)[MetronomeCore::class.java].update(Event.SetTempo(21u))
+            compose.activity.core.update(Event.SetTempo(21u))
         }
         compose.onNodeWithContentDescription("Decrease tempo by 10").performClick()
         compose.onNodeWithText("20").assertIsDisplayed()
@@ -91,12 +93,12 @@ class MetronomeTest {
         val increase = compose.onNodeWithContentDescription("Increase tempo")
         increase.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(1_000)
-        val held = ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.bpm
+        val held = compose.activity.core.view.bpm
         assertTrue(held > 73u)
         increase.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(500)
         compose.runOnIdle {
-            assertEquals(held, ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.bpm)
+            assertEquals(held, compose.activity.core.view.bpm)
         }
         compose.mainClock.autoAdvance = true
     }
@@ -109,11 +111,11 @@ class MetronomeTest {
         compose.mainClock.advanceTimeBy(750)
         decrease.performTouchInput { cancel() }
         compose.mainClock.advanceTimeByFrame()
-        val cancelled = ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.bpm
+        val cancelled = compose.activity.core.view.bpm
         assertTrue(cancelled < 71u)
         compose.mainClock.advanceTimeBy(500)
         compose.runOnIdle {
-            assertEquals(cancelled, ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.bpm)
+            assertEquals(cancelled, compose.activity.core.view.bpm)
         }
         compose.mainClock.autoAdvance = true
     }
@@ -137,14 +139,14 @@ class MetronomeTest {
         tempo.performImeAction()
         compose.onNodeWithText("128").assertIsDisplayed()
         compose.runOnIdle {
-            assertEquals(128u, ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.bpm)
+            assertEquals(128u, compose.activity.core.view.bpm)
         }
     }
 
     @Test
     fun stepButtonsStayPutAcrossDigitCounts() {
         compose.runOnIdle {
-            ViewModelProvider(compose.activity)[MetronomeCore::class.java].update(Event.SetTempo(99u))
+            compose.activity.core.update(Event.SetTempo(99u))
         }
         val decrease = compose.onNodeWithContentDescription("Decrease tempo")
         val increase = compose.onNodeWithContentDescription("Increase tempo")
@@ -156,8 +158,10 @@ class MetronomeTest {
 
     @Test
     fun mediaVolumeStartsAndStopsPlayback() {
+        muteVolume()
+        waitForPlayback(false)
         val muted = compose.onNodeWithText("Media volume is muted")
-        // Transition from a known audible state so waiting for playback also waits for the poll.
+        muted.assertIsDisplayed()
         setVolume(1)
         waitForPlayback(true)
         muted.assertDoesNotExist()
@@ -168,40 +172,78 @@ class MetronomeTest {
         waitForPlayback(true)
         muted.assertDoesNotExist()
         compose.runOnIdle {
-            ViewModelProvider(compose.activity)[MetronomeCore::class.java].stop()
+            compose.activity.core.stop()
         }
         waitForPlayback(false)
         muted.assertDoesNotExist()
     }
 
     @Test
-    fun backgroundingStopsPlayback() {
-        setVolume(0)
+    fun clickKeepsAdvancingInBackgroundAndZeroVolumeStopsIt() {
+        muteVolume()
         waitForPlayback(false)
         setVolume(1)
         waitForPlayback(true)
-        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
-        compose.activityRule.scenario.onActivity {
-            assertFalse(ViewModelProvider(it)[MetronomeCore::class.java].view.playing)
+        val core = compose.activity.core
+        val scenario = compose.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        try {
+            val firstBeat = compose.runOnUiThread { core.view.beat }
+            compose.waitUntil(5_000) {
+                compose.runOnUiThread { core.view.playing && core.view.beat != firstBeat }
+            }
+            setVolume(0)
+            waitForPlayback(false, core)
+        } finally {
+            scenario.moveToState(Lifecycle.State.RESUMED)
         }
-        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+    }
+
+    @Test
+    fun notificationStopDoesNotRestartPlaybackOnReturn() {
+        muteVolume()
+        waitForPlayback(false)
+        setVolume(1)
+        waitForPlayback(true)
+        val core = compose.activity.core
+        val notifications = compose.activity.getSystemService(NotificationManager::class.java)
+        val scenario = compose.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.CREATED)
+        try {
+            compose.waitUntil(5_000) { notifications.activeNotifications.isNotEmpty() }
+            notifications.activeNotifications.single().notification.actions.single().actionIntent.send()
+            waitForPlayback(false, core)
+            compose.waitUntil(5_000) { notifications.activeNotifications.isEmpty() }
+        } finally {
+            scenario.moveToState(Lifecycle.State.RESUMED)
+        }
+        compose.runOnIdle { assertFalse(core.view.playing) }
+        muteVolume()
+        setVolume(1)
+        waitForPlayback(true)
     }
 
     @Test
     fun rotationRetainsTempoAndRhythm() {
         compose.runOnIdle {
-            val core = ViewModelProvider(compose.activity)[MetronomeCore::class.java]
+            val core = compose.activity.core
             core.update(Event.SetTempo(108u))
             core.update(Event.Configure(5u, 3u, false))
         }
         compose.activityRule.scenario.recreate()
         compose.runOnIdle {
-            val view = ViewModelProvider(compose.activity)[MetronomeCore::class.java].view
+            val view = compose.activity.core.view
             assertEquals(108u, view.bpm)
             assertEquals(5u, view.beats)
             assertEquals(3u, view.subdivision)
             assertFalse(view.accent)
         }
+    }
+
+    private fun muteVolume() {
+        val core = compose.activity.core
+        setVolume(0)
+        compose.waitUntil(5_000) { compose.runOnUiThread { core.isMediaMuted } }
     }
 
     private fun setVolume(index: Int) {
@@ -216,10 +258,10 @@ class MetronomeTest {
         }
     }
 
-    private fun waitForPlayback(playing: Boolean) {
+    private fun waitForPlayback(playing: Boolean, core: MetronomeCore = compose.activity.core) {
         compose.waitUntil(5_000) {
             compose.runOnUiThread {
-                ViewModelProvider(compose.activity)[MetronomeCore::class.java].view.playing == playing
+                core.view.playing == playing
             }
         }
     }

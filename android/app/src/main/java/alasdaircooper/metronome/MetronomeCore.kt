@@ -6,15 +6,44 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-class MetronomeCore(application: Application) : androidx.lifecycle.AndroidViewModel(application) {
+class MetronomeApplication : Application() {
+    internal val core by lazy { MetronomeCore(this) }
+}
+
+internal class MetronomeCore(private val application: Application) {
     private val core = CoreFfi()
     private val preferences = application.getSharedPreferences("metronome", Context.MODE_PRIVATE)
-    private var cleared = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val audioManager = application.getSystemService(AudioManager::class.java)
+    private var visibleActivities = 0
+    private var mediaAudible: Boolean? by mutableStateOf(null)
+    val isMediaMuted get() = mediaAudible == false
+    private var pendingPlayback: Settings? = null
+    private var service: MetronomePlaybackService? = null
+
+    // Android exposes no public listener for media stream volume changes. Poll
+    // only while visible or playing, and start only on a visible rising edge.
+    private val watchVolume = object : Runnable {
+        override fun run() {
+            val audible = readMediaAudible()
+            if (audible != mediaAudible) {
+                mediaAudible = audible
+                if (!audible) stop()
+                else if (visibleActivities > 0 && !view.playing) {
+                    audioError = null
+                    update(Event.Start)
+                }
+            }
+            refreshVolumeWatch()
+        }
+    }
 
     var view: ViewModel by mutableStateOf(ViewModel.bincodeDeserialize(core.view()))
         private set
@@ -42,7 +71,6 @@ class MetronomeCore(application: Application) : androidx.lifecycle.AndroidViewMo
     }
 
     fun update(event: Event) {
-        if (cleared) return
         handleRequests(core.update(event.bincodeSerialize()))
     }
 
@@ -57,12 +85,26 @@ class MetronomeCore(application: Application) : androidx.lifecycle.AndroidViewMo
                 is Effect.SaveSettings -> saveSettings(effect.value.settings)
                 is Effect.Playback -> when (val operation = effect.value) {
                     is PlaybackOperation.Start -> {
-                        if (!audio.start(operation.value)) {
-                            playbackInterrupted("Audio is in use by another app. Try again when it is available.")
+                        pendingPlayback = operation.value
+                        try {
+                            application.startForegroundService(
+                                Intent(application, MetronomePlaybackService::class.java),
+                            )
+                        } catch (_: IllegalStateException) {
+                            playbackInterrupted("Audio could not start. Lower and raise media volume to try again.")
                         }
                     }
-                    is PlaybackOperation.Configure -> audio.configure(operation.value)
-                    PlaybackOperation.Stop -> audio.stop()
+                    is PlaybackOperation.Configure -> {
+                        if (pendingPlayback != null) pendingPlayback = operation.value
+                        else audio.configure(operation.value)
+                    }
+                    PlaybackOperation.Stop -> {
+                        pendingPlayback = null
+                        audio.stop()
+                        service?.finishPlayback()
+                        service = null
+                        refreshVolumeWatch()
+                    }
                 }
             }
         }
@@ -92,13 +134,46 @@ class MetronomeCore(application: Application) : androidx.lifecycle.AndroidViewMo
         audioError = message
     }
 
-    fun setMediaAudible(audible: Boolean) {
-        if (view.playing == audible) return
-        if (audible) {
-            audioError = null
-            update(Event.Start)
-        } else {
-            stop()
+    fun attachPlaybackService(owner: MetronomePlaybackService): Boolean {
+        val settings = pendingPlayback ?: return service === owner
+        pendingPlayback = null
+        service = owner
+        if (!audio.start(settings)) {
+            playbackInterrupted("Audio is in use by another app. Try again when it is available.")
+            return false
+        }
+        refreshVolumeWatch()
+        return true
+    }
+
+    fun playbackServiceDestroyed(owner: MetronomePlaybackService) {
+        if (service !== owner) return
+        service = null
+        stop()
+    }
+
+    fun activityStarted() {
+        if (++visibleActivities != 1) return
+        // Don't interpret a volume change made in another app as a start
+        // gesture. The first open still follows the current media volume.
+        if (!view.playing && mediaAudible != null) mediaAudible = readMediaAudible()
+        watchVolume.run()
+    }
+
+    fun activityStopped() {
+        --visibleActivities
+        refreshVolumeWatch()
+    }
+
+    private fun readMediaAudible(): Boolean {
+        val stream = AudioManager.STREAM_MUSIC
+        return audioManager.getStreamVolume(stream) > 0 && !audioManager.isStreamMute(stream)
+    }
+
+    private fun refreshVolumeWatch() {
+        handler.removeCallbacks(watchVolume)
+        if (visibleActivities > 0 || pendingPlayback != null || service != null) {
+            handler.postDelayed(watchVolume, 200L)
         }
     }
 
@@ -108,13 +183,5 @@ class MetronomeCore(application: Application) : androidx.lifecycle.AndroidViewMo
 
     fun dismissError() {
         audioError = null
-    }
-
-    override fun onCleared() {
-        cleared = true
-        getApplication<Application>().unregisterReceiver(noisyReceiver)
-        audio.close()
-        core.close()
-        super.onCleared()
     }
 }

@@ -54,7 +54,7 @@ fun StudyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
 @Composable
 fun MetronomeScreen(
     view: ViewModel,
-    mediaVolumeIsZero: Boolean,
+    isMediaMuted: Boolean,
     onAdjust: (Int) -> Unit,
     onTap: () -> Unit,
     onConfigure: (UInt, UInt, Boolean) -> Unit,
@@ -82,14 +82,14 @@ fun MetronomeScreen(
                     Modifier.widthIn(max = 400.dp).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TempoEditor(view.bpm, onTempo, Modifier.weight(1f))
+                    TempoEditor(view.bpm, view.limits.minBpm..view.limits.maxBpm, onTempo, Modifier.weight(1f))
                 }
                 Text("bpm", fontFamily = Sans, color = colors.onSurfaceVariant, fontSize = 12.sp)
                 Box(
                     Modifier.heightIn(min = 24.dp).semantics { liveRegion = LiveRegionMode.Polite },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (mediaVolumeIsZero) {
+                    if (isMediaMuted) {
                         Text("Media volume is muted", fontSize = 12.sp, color = colors.onSurfaceVariant)
                     }
                 }
@@ -108,7 +108,7 @@ fun MetronomeScreen(
                             },
                             label = (if (delta < 0) "Decrease tempo" else "Increase tempo") +
                                 if (delta == -10 || delta == 10) " by 10" else "",
-                            enabled = if (delta < 0) view.bpm > 20u else view.bpm < 300u,
+                            enabled = if (delta < 0) view.bpm > view.limits.minBpm else view.bpm < view.limits.maxBpm,
                             modifier = Modifier.weight(1f),
                             fine = delta == -1 || delta == 1,
                         ) {
@@ -323,17 +323,17 @@ private fun RhythmSettings(
             horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Beats per bar")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(enabled = view.beats > 1u,
+                IconButton(enabled = view.beats > view.limits.minBeats,
                     onClick = { onConfigure(view.beats - 1u, view.subdivision, view.accent) },
                     modifier = Modifier.semantics { contentDescription = "Fewer beats" }) { Text("−") }
                 Text(view.beats.toString(), Modifier.padding(horizontal = 8.dp))
-                IconButton(enabled = view.beats < 12u,
+                IconButton(enabled = view.beats < view.limits.maxBeats,
                     onClick = { onConfigure(view.beats + 1u, view.subdivision, view.accent) },
                     modifier = Modifier.semantics { contentDescription = "More beats" }) { Text("+") }
             }
         }
         Text("Subdivision", Modifier.padding(top = 16.dp))
-        listOf(1u, 2u, 3u, 4u).forEach { subdivision ->
+        (view.limits.minSubdivision..view.limits.maxSubdivision).forEach { subdivision ->
             Row(
                 Modifier.fillMaxWidth().selectable(
                     selected = view.subdivision == subdivision, role = Role.RadioButton,

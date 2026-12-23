@@ -9,6 +9,10 @@ use serde::{Deserialize, Serialize};
 
 pub const MIN_BPM: u32 = 20;
 pub const MAX_BPM: u32 = 300;
+pub const MIN_BEATS: u32 = 1;
+pub const MAX_BEATS: u32 = 12;
+pub const MIN_SUBDIVISION: u32 = 1;
+pub const MAX_SUBDIVISION: u32 = 4;
 
 #[derive(Facet, Serialize, Deserialize, Clone, Debug)]
 #[repr(C)]
@@ -106,6 +110,7 @@ pub struct Model {
 
 #[derive(Facet, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ViewModel {
+    pub limits: Limits,
     pub bpm: u32,
     pub marking: String,
     pub tempo_presets: Vec<TempoPreset>,
@@ -115,6 +120,16 @@ pub struct ViewModel {
     pub playing: bool,
     pub beat: u32,
     pub tap_count: u32,
+}
+
+#[derive(Facet, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Limits {
+    pub min_bpm: u32,
+    pub max_bpm: u32,
+    pub min_beats: u32,
+    pub max_beats: u32,
+    pub min_subdivision: u32,
+    pub max_subdivision: u32,
 }
 
 #[derive(Facet, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -146,8 +161,8 @@ impl App for Metronome {
             Event::SettingsLoaded(settings) => {
                 model.settings = Settings {
                     bpm: settings.bpm.clamp(MIN_BPM, MAX_BPM),
-                    beats: settings.beats.clamp(1, 12),
-                    subdivision: settings.subdivision.clamp(1, 4),
+                    beats: settings.beats.clamp(MIN_BEATS, MAX_BEATS),
+                    subdivision: settings.subdivision.clamp(MIN_SUBDIVISION, MAX_SUBDIVISION),
                     accent: settings.accent,
                 };
             }
@@ -173,8 +188,8 @@ impl App for Metronome {
                 subdivision,
                 accent,
             } => {
-                model.settings.beats = beats.clamp(1, 12);
-                model.settings.subdivision = subdivision.clamp(1, 4);
+                model.settings.beats = beats.clamp(MIN_BEATS, MAX_BEATS);
+                model.settings.subdivision = subdivision.clamp(MIN_SUBDIVISION, MAX_SUBDIVISION);
                 model.settings.accent = accent;
                 model.beat = 0;
             }
@@ -240,6 +255,14 @@ impl App for Metronome {
 
     fn view(&self, model: &Model) -> ViewModel {
         ViewModel {
+            limits: Limits {
+                min_bpm: MIN_BPM,
+                max_bpm: MAX_BPM,
+                min_beats: MIN_BEATS,
+                max_beats: MAX_BEATS,
+                min_subdivision: MIN_SUBDIVISION,
+                max_subdivision: MAX_SUBDIVISION,
+            },
             bpm: model.settings.bpm,
             marking: tempo_marking(model.settings.bpm).into(),
             tempo_presets: TEMPO_MARKINGS

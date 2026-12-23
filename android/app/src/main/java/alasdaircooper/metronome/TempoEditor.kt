@@ -25,11 +25,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun TempoEditor(bpm: UInt, onTempo: (UInt) -> Unit, modifier: Modifier = Modifier) {
+internal fun TempoEditor(bpm: UInt, tempoRange: UIntRange, onTempo: (UInt) -> Unit, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
     var editing by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf(TextFieldValue()) }
-    val invalid = editing && input.validTempo() == null
+    val invalid = editing && input.validTempo(tempoRange) == null
+    val maxDigits = tempoRange.last.toString().length
     val colors = MaterialTheme.colorScheme
 
     BoxWithConstraints(modifier) {
@@ -38,12 +39,12 @@ internal fun TempoEditor(bpm: UInt, onTempo: (UInt) -> Unit, modifier: Modifier 
             fontFeatureSettings = "tnum", textAlign = TextAlign.Center,
         )
         val availableWidth = with(LocalDensity.current) { maxWidth.toPx() }
-        val threeDigitWidth = rememberTextMeasurer().measure("888", style, maxLines = 1).size.width
-        val scale = (availableWidth / threeDigitWidth).coerceIn(0.01f, 1f)
+        val tempoWidth = rememberTextMeasurer().measure("8".repeat(maxDigits), style, maxLines = 1).size.width
+        val scale = (availableWidth / tempoWidth).coerceIn(0.01f, 1f)
         BasicTextField(
             value = if (editing) input else TextFieldValue(bpm.toString()),
             onValueChange = { value ->
-                if (editing && value.text.length <= 3 && value.text.all(Char::isDigit)) input = value
+                if (editing && value.text.length <= maxDigits && value.text.all(Char::isDigit)) input = value
             },
             modifier = Modifier.fillMaxWidth().testTag("tempo")
                 .onFocusChanged { state ->
@@ -53,12 +54,12 @@ internal fun TempoEditor(bpm: UInt, onTempo: (UInt) -> Unit, modifier: Modifier 
                         editing = true
                     } else if (!state.isFocused && editing) {
                         editing = false
-                        input.validTempo()?.let { if (it != bpm) onTempo(it) }
+                        input.validTempo(tempoRange)?.let { if (it != bpm) onTempo(it) }
                     }
                 }
                 .semantics {
                     contentDescription = "Tempo in BPM"
-                    if (invalid) error("Enter a tempo from 20 to 300 BPM")
+                    if (invalid) error("Enter a tempo from ${tempoRange.first} to ${tempoRange.last} BPM")
                 },
             textStyle = style.copy(
                 fontSize = style.fontSize * scale,
@@ -73,4 +74,4 @@ internal fun TempoEditor(bpm: UInt, onTempo: (UInt) -> Unit, modifier: Modifier 
     }
 }
 
-private fun TextFieldValue.validTempo() = text.toUIntOrNull()?.takeIf { it in 20u..300u }
+private fun TextFieldValue.validTempo(tempoRange: UIntRange) = text.toUIntOrNull()?.takeIf { it in tempoRange }
