@@ -68,13 +68,10 @@ class MetronomeTest {
     }
 
     @Test
-    fun coarseAndScaledTempoChangesClampThroughRust() {
+    fun coarseTempoChangesClampThroughRust() {
         compose.onNodeWithContentDescription("Increase tempo by 10").performClick()
         compose.onNodeWithText("82").assertIsDisplayed()
         compose.onNodeWithContentDescription("Decrease tempo by 10").performClick()
-        compose.onNodeWithContentDescription("Half tempo").performClick()
-        compose.onNodeWithText("36").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Double tempo").performClick()
         compose.onNodeWithText("72").assertIsDisplayed()
         compose.runOnIdle {
             compose.activity.core.update(Event.SetTempo(295u))
@@ -85,7 +82,7 @@ class MetronomeTest {
         compose.runOnIdle {
             compose.activity.core.update(Event.SetTempo(21u))
         }
-        compose.onNodeWithContentDescription("Half tempo").performClick()
+        compose.onNodeWithContentDescription("Decrease tempo by 10").performClick()
         compose.onNodeWithText("20").assertIsDisplayed()
         compose.onNodeWithContentDescription("Decrease tempo by 10").assertIsNotEnabled()
     }
@@ -163,10 +160,22 @@ class MetronomeTest {
     fun mediaVolumeStartsAndStopsPlayback() {
         muteVolume()
         waitForPlayback(false)
+        val muted = compose.onNodeWithText("Media volume is muted")
+        muted.assertIsDisplayed()
         setVolume(1)
         waitForPlayback(true)
+        muted.assertDoesNotExist()
         setVolume(0)
         waitForPlayback(false)
+        muted.assertIsDisplayed()
+        setVolume(1)
+        waitForPlayback(true)
+        muted.assertDoesNotExist()
+        compose.runOnIdle {
+            compose.activity.core.stop()
+        }
+        waitForPlayback(false)
+        muted.assertDoesNotExist()
     }
 
     @Test

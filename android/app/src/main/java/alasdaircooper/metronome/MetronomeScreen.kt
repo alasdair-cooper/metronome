@@ -54,6 +54,7 @@ fun StudyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
 @Composable
 fun MetronomeScreen(
     view: ViewModel,
+    isMediaMuted: Boolean,
     onAdjust: (Int) -> Unit,
     onTap: () -> Unit,
     onConfigure: (UInt, UInt, Boolean) -> Unit,
@@ -84,8 +85,16 @@ fun MetronomeScreen(
                     TempoEditor(view.bpm, view.limits.minBpm..view.limits.maxBpm, onTempo, Modifier.weight(1f))
                 }
                 Text("bpm", fontFamily = Sans, color = colors.onSurfaceVariant, fontSize = 12.sp)
+                Box(
+                    Modifier.heightIn(min = 24.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isMediaMuted) {
+                        Text("Media volume is muted", fontSize = 12.sp, color = colors.onSurfaceVariant)
+                    }
+                }
                 Row(
-                    Modifier.padding(top = 20.dp).widthIn(max = 400.dp).fillMaxWidth()
+                    Modifier.padding(top = 8.dp).widthIn(max = 400.dp).fillMaxWidth()
                         .background(colors.secondaryContainer, CircleShape).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -108,20 +117,6 @@ fun MetronomeScreen(
                         }
                     }
                 }
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(enabled = view.bpm > view.limits.minBpm,
-                        onClick = { focus.clearFocus(); onTempo((view.bpm + 1u) / 2u) },
-                        modifier = Modifier.semantics { contentDescription = "Half tempo" }) {
-                        Text("½ tempo")
-                    }
-                    OutlinedButton(enabled = view.bpm < view.limits.maxBpm,
-                        onClick = { focus.clearFocus(); onTempo(view.bpm * 2u) },
-                        modifier = Modifier.semantics { contentDescription = "Double tempo" }) {
-                        Text("2× tempo")
-                    }
-                }
-                Text("Tap for precision · Hold to move faster", Modifier.padding(top = 12.dp),
-                    fontSize = 12.sp, color = colors.onSurfaceVariant)
                 MetronomeControls(
                     view = view,
                     onTap = {

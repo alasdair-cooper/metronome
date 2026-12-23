@@ -24,6 +24,7 @@ class MainActivity : ComponentActivity() {
             StudyTheme {
                 MetronomeScreen(
                     view = core.view,
+                    isMediaMuted = core.isMediaMuted,
                     onAdjust = { core.update(Event.AdjustTempo(it)) },
                     onTap = core::tap,
                     onConfigure = { beats, subdivision, accent ->

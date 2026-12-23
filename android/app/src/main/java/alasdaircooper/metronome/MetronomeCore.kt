@@ -23,7 +23,7 @@ internal class MetronomeCore(private val application: Application) {
     private val handler = Handler(Looper.getMainLooper())
     private val audioManager = application.getSystemService(AudioManager::class.java)
     private var visibleActivities = 0
-    private var mediaAudible: Boolean? = null
+    private var mediaAudible: Boolean? by mutableStateOf(null)
     val isMediaMuted get() = mediaAudible == false
     private var pendingPlayback: Settings? = null
     private var service: MetronomePlaybackService? = null
