@@ -14,6 +14,8 @@ android {
     namespace = "alasdaircooper.metronome"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
+    // Match the NDK installed by mise and used by BoltFFI so AGP can strip native libraries.
+    ndkVersion = "29.0.14206865"
 
     defaultConfig {
         applicationId = "alasdaircooper.metronome"
@@ -25,6 +27,14 @@ android {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
     }
 
     compileOptions {
