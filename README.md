@@ -243,6 +243,8 @@ Gradle's `preBuild` runs `mise run android-bindings`, which:
 
 1. Generates Kotlin message types from the Rust app using Crux's type generator.
 2. Uses BoltFFI to build and package the Rust library and Kotlin FFI bindings.
+   Both Android variants use the Cargo release profile for the native library,
+   since Gradle shares the generated libraries between variants.
 
 Generated files live in `android/generated/` and are ignored; do not edit them.
 Both message generation and native packaging run on every Android build, while

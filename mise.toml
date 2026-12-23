@@ -97,10 +97,10 @@ description = "Generate Kotlin message types from the Rust app"
 run = "cargo run --locked -p metronome_core --bin codegen --features codegen -- android/generated/kotlin"
 
 [tasks.android-bindings]
-description = "Build Android native libraries and generate Kotlin bindings"
+description = "Build optimized Android native libraries and generate Kotlin bindings"
 depends = ["android-types"]
 dir = "shared"
-run = "boltffi pack android"
+run = "boltffi pack android --release"
 
 [tasks.android-build]
 description = "Build a debug APK (Gradle generates bindings automatically)"
